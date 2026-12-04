@@ -307,11 +307,11 @@ def observation_feedback(feedback_id):
 @login_required
 @role_required('user')
 def edit_observation_feedback(feedback_id):
-    statement = select(ObservationRequest).options(
-        selectinload(ObservationRequest.positions).where(
-            ObservationRequest.id == feedback_id
-        )
-    )
+    statement = (
+            select(ObservationRequest)
+            .options(selectinload(ObservationRequest.positions))
+            .where(ObservationRequest.id == feedback_id)
+            )
 
     if request.method == 'POST':
         statement = statement.with_for_update()
