@@ -33,10 +33,13 @@ EDIT_HEAD = (
     'remark',
 )
 
+# lights_path und mosaic_panel haben (noch) keine Formularfelder auf der Rückmeldeseite
+# Daher müssen wir sie zunächst noch unterdrücken.
+# TODO: Formularfeld um Pfadeingabe und Mosaik erweitern.
 EDIT_POSITION = tuple(
     name
     for name in POSITION_COLUMNS
-    if name not in ('observation_request_id', 'row_no')
+    if name not in ('observation_request_id', 'row_no', 'lights_path', 'mosaic_panel')
 )
 
 
