@@ -94,6 +94,12 @@ class ObservationRequestPosition(db.Model):
     block_no: Mapped[int] = mapped_column(db.Integer, nullable=False, default=1)
     row_in_block: Mapped[int] = mapped_column(db.Integer, nullable=False, default=1)
 
+    # Relativer Pfad zum Lights-Verzeichnis auf dem Share.
+    lights_path: Mapped[Optional[str]] = mapped_column(db.String(500), nullable=True)
+
+    # Nummer des Mosaik-Panels (nur bei Mosaik)
+    mosaic_panel: Mapped[Optional[int]] = mapped_column(db.Integer, nullable=True)
+
     telescope = relationship('Telescope', backref='observation_request_position')
     filterset = relationship('Filterset', backref='observation_request_position')
 
