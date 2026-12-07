@@ -100,6 +100,7 @@
               <tr>
                 <th class="text-center">Teleskop</th>
                 <th class="text-center">Objekt oder Koordinaten (Epoche J2000)</th>
+                <th class="text-center">Lights-Ordner</th>
               </tr>
             </thead>
             <tbody>
@@ -135,6 +136,21 @@
                     <input type="number" class="dec-s form-control form-control-sm" placeholder="″" step="0.01" min="0" max="59.999" style="width:80px;">
                   </div>
 
+                </td>
+                <td class="lights-cell">
+                  <div class="input-group input-group-sm">
+                    <input type="text"
+                           class="form-control lights_path_input"
+                           name="{{ header_form.lights_path.name }}"
+                           value="{{ header_form.lights_path.data or '' }}"
+                           maxlength="500"
+                           placeholder="kein Ordner"
+                           title="{{ header_form.lights_path.data or '' }}">
+                    <button type="button" class="btn btn-outline-secondary lights-pick"
+                            title="Ordner auf der Nextcloud auswählen" aria-label="Lights-Ordner auswählen">
+                      <i class="bi bi-folder2-open"></i>
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -209,8 +225,9 @@
                   <td class="text-center">{{ rowform.exposure_count(size=2) }}</td>
                   <td class="text-center">{{ rowform.exposure_time(size=2) }}</td>
                   <td class="text-center">
-                  <div class="form-check d-flex justify-content-center">
+                  <div class="d-flex justify-content-center align-items-center gap-1">
                   {{ rowform.mosaic(class_="form-check-input") }}
+                  {{ rowform.mosaic_panel(class_="form-control form-control-sm", style="width:6.5em", placeholder="Panel", title="Panel-Nummer") }}
                   </div>
                   </td>
                   <td class="expert-field">{{ rowform.exposure_starttime(size=1, placeholder="HH:MM") }}</td>
@@ -242,6 +259,27 @@
         Rückmeldung abschließen
     </button>
     <div id="flatten-hidden" style="display:none;"></div>
+
+<!-- Auswahl des Lights-Ordners (Nextcloud per WebDAV) -->
+<div class="modal fade" id="lights-modal" tabindex="-1" aria-labelledby="lights-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="lights-modal-title">Lights-Ordner auswählen</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+      </div>
+      <div class="modal-body" id="lights-browser" data-url="{{ url_for('orders.lights_folders') }}">
+        <div class="text-muted">Lade …</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary me-auto" id="lights-clear"
+                title="Nur die Zuordnung leeren; der Ordner auf der Nextcloud bleibt erhalten">Auswahl aufheben</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+        <button type="button" class="btn btn-primary" id="lights-apply">Diesen Ordner übernehmen</button>
+      </div>
+    </div>
+  </div>
+</div>
 </form>
 
 <script>
@@ -804,6 +842,7 @@ function renumberRowsInAllBlocks() {
 
       const telescopeVal = readValue(telSel);
       const targetVal = readValue(targetInp);
+      const lightsVal = readValue(block.querySelector('.lights_path_input'));
 
       // block_no in DB ist INTEGER NOT NULL (Default 1) -> wir schicken 1..n
       const idx0 = Number(block.dataset.index ?? blockIdx) || 0;
@@ -820,6 +859,8 @@ function renumberRowsInAllBlocks() {
         // telescope/target pro Zeile mitschicken
         addHidden(hidden, `positions-${globalIdx}-telescope_id`, telescopeVal);
         addHidden(hidden, `positions-${globalIdx}-target`, targetVal);
+        // Lights-Ordner gilt für alle Zeilen des Blocks
+        addHidden(hidden, `positions-${globalIdx}-lights_path`, lightsVal);
 
         // <<< WICHTIG: Block/Row für UI-Rekonstruktion >>>
         addHidden(hidden, `positions-${globalIdx}-block_no`, String(blockNo));
@@ -828,7 +869,7 @@ function renumberRowsInAllBlocks() {
         controls.forEach((el) => {
           const key = fieldKeyFromName(el.name);
           if (!key) return;
-          if (key === 'telescope_id' || key === 'target') return;
+          if (key === 'telescope_id' || key === 'target' || key === 'lights_path') return;
           if (key === 'block_no' || key === 'row_in_block') return; // doppelt vermeiden (falls irgendwann gerendert)
           addHidden(hidden, `positions-${globalIdx}-${key}`, readValue(el));
         });
@@ -859,6 +900,59 @@ function renumberRowsInAllBlocks() {
 
       flattenAllBlocksToHidden();
     }, true);
+  });
+})();
+</script>
+
+<script>
+/* ===================== Lights-Ordner auswählen ===================== */
+(function () {
+  let targetInput = null;
+  let modal = null;
+  const browser = () => document.getElementById('lights-browser');
+
+  function load(path) {
+    const box = browser();
+    const url = box.dataset.url + '?path=' + encodeURIComponent(path || '');
+    box.style.opacity = '.5';
+    fetch(url, {credentials: 'same-origin', headers: {'HX-Request': 'true'}})
+      .then(r => r.ok ? r.text() : Promise.reject(r.status))
+      .then(html => { box.innerHTML = html; })
+      .catch(err => {
+        box.innerHTML = '<div class="alert alert-danger">Ordner konnten nicht geladen werden (' + err + ').</div>';
+      })
+      .finally(() => { box.style.opacity = ''; });
+  }
+
+  function setValue(value) {
+    if (!targetInput) return;
+    targetInput.value = value;
+    targetInput.title = value;
+    modal.hide();
+  }
+
+  document.addEventListener('click', (e) => {
+    const pick = e.target.closest('.lights-pick');
+    if (pick) {
+      targetInput = pick.closest('.lights-cell').querySelector('.lights_path_input');
+      modal = modal || bootstrap.Modal.getOrCreateInstance(document.getElementById('lights-modal'));
+      load(targetInput.value);
+      modal.show();
+      return;
+    }
+    const nav = e.target.closest('#lights-browser .lights-nav');
+    if (nav) {
+      e.preventDefault();
+      load(nav.dataset.path);
+    }
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('lights-apply')?.addEventListener('click', () => {
+      const current = browser().querySelector('.lights-browser');
+      if (current && !current.querySelector('.alert')) setValue(current.dataset.path);
+    });
+    document.getElementById('lights-clear')?.addEventListener('click', () => setValue(''));
   });
 })();
 </script>

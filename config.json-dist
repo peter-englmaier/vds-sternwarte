@@ -17,6 +17,9 @@
 	"CELERY_RESULT_BACKEND": "redis://localhost:6379",
 	"RESERVATION_MAXTIME_MINUTES": "4320",
 	"RESERVATION_TIME_MINUTES": "1440",
-	"ENVIRONMENT": "LOCAL"
+	"ENVIRONMENT": "LOCAL",
+	"LIGHTS_WEBDAV_URL": "https://nextcloud.sternfreunde.de/remote.php/dav/files/shareuser-vds/VdS_Remote-Sternwarte/",
+	"LIGHTS_WEBDAV_USER": "shareuser-vds",
+	"LIGHTS_WEBDAV_PASSWORD": "NEXTCLOUD_APP_PASSWORD"
 }
 
