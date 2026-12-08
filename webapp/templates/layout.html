@@ -37,8 +37,6 @@
                 <div class="container">
                     <a class="navbar-brand" href="/">
                         <img src="/static/images/VdS-Logo_FG-Remote-Sternwarten_farbig3.svg" width="120" height="80" class="me-2">
-                        <!-- <img src="/static/images/VdS-Logo_FG-Remote-Sternwarten_farbig2.svg" width="120" height="80" class="me-2"> -->
-                        <!-- Original von FG Website: <img src="/static/images/logo_remote_sternwarten_120x79.png" width="120" height="79" class="me-2"> -->
                     </a>                    
                     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarToggle"
                             aria-controls="navbarToggle" aria-expanded="false" aria-label="Toggle navigation">
@@ -48,9 +46,9 @@
                         <ul class="navbar-nav me-auto">
                         {% if current_user.is_authenticated %}
                             {% if current_user.has_role("user") or current_user.has_role("admin") %}
-                            <li class="nav-item"><a class="nav-link" href="{{ url_for('orders.show_orders') }}">Antrag</a></li>
+                            <li class="nav-item"><a class="nav-link" href="{{ url_for('orders.show_orders') }}">Anträge</a></li>
                             <li class="nav-item">
-                                <a class="nav-link" href="{{ url_for('main.observation_database') }}">Beobachtungsdatenbank</a>
+                                <a class="nav-link" href="{{ url_for('main.observation_database') }}">Beobachtungen</a>
                             </li>
                             {% endif %}
 
@@ -83,7 +81,6 @@
                             <ul class="dropdown-menu">
                               <li><a class="dropdown-item" href="{{ url_for('main.approver') }}">Genehmigen</a></li>
                               <li><a class="dropdown-item" href="{{ url_for('posts.new_post') }}">Neuigkeit ver&ouml;ffentlichen</a></li>
-                              <!-- <li><a class="dropdown-item" href="{{ url_for('main.request_georg') }}">Blockfunktion Georg</a></a></li> -->
                               <li><a class="dropdown-item" href="{{ url_for('main.gast') }}">Neuregistrierungen</a></li>
                             </ul>
                             </li>
@@ -200,9 +197,9 @@
             </div>
         </main>
         <footer class="text-center mt-5 mb-3">
-    <hr>
-    <a href="{{ url_for('main.impressum') }}">Impressum</a> | 
-    <a href="https://sternfreunde.de/datenschutzerklaerung/" target="_blank" rel="noopener noreferrer">Datenschutzerklärung der Vereinigung der Sternfreunde e. V.</a>
+            <hr>
+            <a href="{{ url_for('main.impressum') }}">Impressum</a> | 
+            <a href="https://sternfreunde.de/datenschutzerklaerung/" target="_blank" rel="noopener noreferrer">Datenschutzerklärung der Vereinigung der Sternfreunde e. V.</a>
         </footer>
     </body>
 </html>

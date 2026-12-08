@@ -15,7 +15,6 @@ from webapp.main.routes import (
     observation_database,
     gast,
     service_request,
-    request_georg,
     faq,
     about,
     impressum,
