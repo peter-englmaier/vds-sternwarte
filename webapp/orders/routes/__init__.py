@@ -15,7 +15,6 @@ from webapp.orders.routes import (
     approval,
     reject_order,
     calendar,
-    obs_request_complete,
     feedback,
     lights_folders,
     status_flow,
