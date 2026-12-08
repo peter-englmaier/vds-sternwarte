@@ -21,6 +21,7 @@ from webapp.orders.constants import (
 )
 from webapp.orders.feedbackform import FeedbackForm
 from webapp.orders.feedbackservice import POSITION_COLUMNS
+from webapp.orders.lights_storage import LightsStorageError, normalize_path
 from webapp.users.utils import role_required
 
 # Anzeige, Prüfung und Abschluss einer Beobachtungsrückmeldung.
@@ -73,6 +74,15 @@ def feedback_values(feedback):
         values['positions'].append(row_values)
 
     return values
+
+
+def normalize_lights_path(value):
+    """Lights-Ordner relativ zum Share speichern; leer wird NULL."""
+    try:
+        return normalize_path(value) or None
+    except LightsStorageError:
+        return None
+
 
 # Formularerstellung
 
@@ -144,6 +154,14 @@ def validate_feedback_changes(form, telescopes, filters):
         valid = False
 
     for row in form.positions:
+        try:
+            normalize_path(row.lights_path.data)
+        except LightsStorageError:
+            form.confirm.errors.append(
+                f'Ungültiger Lights-Ordner: {row.lights_path.data}'
+            )
+            valid = False
+
         telescope = telescopes[row.telescope_id.data]
         filterset = filters.get(row.filterset_id.data)
 
@@ -194,6 +212,10 @@ def save_feedback(feedback, form):
                     'target_coordinates_lock',
                 ):
                     value = value or None
+                elif name == 'lights_path':
+                    value = normalize_lights_path(value)
+                elif name == 'mosaic_panel' and not row.mosaic.data:
+                    value = None  # Panel nur bei Mosaik
 
                 setattr(position, name, value)
 

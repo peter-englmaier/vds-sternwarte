@@ -43,3 +43,7 @@ class Config:
         'SESSION_COOKIE_SECURE',
         default=str(ENVIRONMENT).upper() == 'PRODUCTION',
     )
+    # Lights-Ordner auf der Nextcloud (WebDAV)
+    LIGHTS_WEBDAV_URL = config.get('LIGHTS_WEBDAV_URL')
+    LIGHTS_WEBDAV_USER = config.get('LIGHTS_WEBDAV_USER')
+    LIGHTS_WEBDAV_PASSWORD = config.get('LIGHTS_WEBDAV_PASSWORD')

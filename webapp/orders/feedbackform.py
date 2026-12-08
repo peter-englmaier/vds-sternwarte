@@ -58,6 +58,10 @@ class FeedbackPositionForm(Form):
 
     mosaic = BooleanField('Mosaik')
 
+    mosaic_panel = IntegerField(
+        'Panel', validators=[Optional(), NumberRange(min=1, max=999)]
+    )
+
     exposure_gain = IntegerField(
         'Gain', validators=[Optional(), NumberRange(min=0)]
     )
@@ -111,6 +115,10 @@ class FeedbackPositionForm(Form):
     dec_s = FloatField(
         'DEC Sekunden',
         validators=[Optional(), NumberRange(min=0, max=59.999999)],
+    )
+
+    lights_path = StringField(
+        'Lights-Ordner', validators=[Optional(), Length(max=500)]
     )
 
     block_no = IntegerField(
