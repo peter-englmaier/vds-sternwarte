@@ -17,6 +17,7 @@
 | /feedback/&lt;int:feedback_id&gt; | GET,POST | [orders/routes/feedback.py](../webapp/orders/routes/feedback.py) | orders.observation_feedback | [main/templates/observation_feedback.html](../webapp/main/templates/observation_feedback.html) |
 | /feedback/&lt;int:feedback_id&gt;/cancel | POST | [orders/routes/feedback.py](../webapp/orders/routes/feedback.py) | orders.cancel_observation_feedback | – |
 | /feedback/&lt;int:feedback_id&gt;/edit | GET,POST | [orders/routes/feedback.py](../webapp/orders/routes/feedback.py) | orders.edit_observation_feedback | [main/templates/observation_feedback.html](../webapp/main/templates/observation_feedback.html) |
+| /feedback/lights_folders | GET | [orders/routes/lights_folders.py](../webapp/orders/routes/lights_folders.py) | orders.lights_folders | [orders/templates/_lights_folders.html](../webapp/orders/templates/_lights_folders.html) |
 | /gast | GET | [main/routes/gast.py](../webapp/main/routes/gast.py) | main.gast | [main/templates/gast.html](../webapp/main/templates/gast.html) |
 | /gast/approve | POST | [main/routes/gast.py](../webapp/main/routes/gast.py) | main.gast_approve | – |
 | /gast/delete | POST | [main/routes/gast.py](../webapp/main/routes/gast.py) | main.gast_delete | – |
@@ -26,7 +27,6 @@
 | /inout/import | POST | [inout/routes.py](../webapp/inout/routes.py) | inout.import_data | – |
 | /login | GET,POST | [users/routes.py](../webapp/users/routes.py) | users.login | [users/templates/login.html](../webapp/users/templates/login.html) |
 | /logout | GET | [users/routes.py](../webapp/users/routes.py) | users.logout | – |
-| /obs_requests | GET | [orders/routes/obs_request_complete.py](../webapp/orders/routes/obs_request_complete.py) | orders.obs_request_complete | [orders/templates/obs_request_complete.html](../webapp/orders/templates/obs_request_complete.html) |
 | /observationlist_complete | GET | [main/routes/observation_database.py](../webapp/main/routes/observation_database.py) | main.observation_database | [main/templates/observation_database.html](../webapp/main/templates/observation_database.html) |
 | /orders | GET | [orders/routes/order_list.py](../webapp/orders/routes/order_list.py) | orders.show_orders | [orders/templates/orders.html](../webapp/orders/templates/orders.html) |
 | /orders/&lt;int:order_id&gt;/copy_order | POST | [orders/routes/order_list.py](../webapp/orders/routes/order_list.py) | orders.copy_order | – |
@@ -49,7 +49,6 @@
 | /poweruser/&lt;int:order_id&gt;/pu_accept | POST | [orders/routes/approval.py](../webapp/orders/routes/approval.py) | orders.pu_accept | – |
 | /poweruser_order_history | GET | [main/routes/poweruser_history.py](../webapp/main/routes/poweruser_history.py) | main.poweruser_order_history | [main/templates/poweruser_history.html](../webapp/main/templates/poweruser_history.html) |
 | /register | GET,POST | [users/routes.py](../webapp/users/routes.py) | users.register | [users/templates/register.html](../webapp/users/templates/register.html) |
-| /request_georg | GET | [main/routes/request_georg.py](../webapp/main/routes/request_georg.py) | main.request_georg | [main/templates/create_request_georg.html](../webapp/main/templates/create_request_georg.html) |
 | /reset_password | GET,POST | [users/routes.py](../webapp/users/routes.py) | users.reset_request | [users/templates/reset_request.html](../webapp/users/templates/reset_request.html) |
 | /reset_password/&lt;token&gt; | GET,POST | [users/routes.py](../webapp/users/routes.py) | users.reset_token | [users/templates/reset_token.html](../webapp/users/templates/reset_token.html) |
 | /servicerequest | GET | [main/routes/service_request.py](../webapp/main/routes/service_request.py) | main.servicerequest | [main/templates/create_service.html](../webapp/main/templates/create_service.html) |
