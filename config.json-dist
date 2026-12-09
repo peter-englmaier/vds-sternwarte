@@ -20,6 +20,9 @@
 	"ENVIRONMENT": "LOCAL",
 	"LIGHTS_WEBDAV_URL": "https://nextcloud.sternfreunde.de/remote.php/dav/files/shareuser-vds/VdS_Remote-Sternwarte/",
 	"LIGHTS_WEBDAV_USER": "shareuser-vds",
-	"LIGHTS_WEBDAV_PASSWORD": "NEXTCLOUD_APP_PASSWORD"
+	"LIGHTS_WEBDAV_PASSWORD": "NEXTCLOUD_APP_PASSWORD",
+	"LIGHTS_CACHE_SECONDS": 3600,
+	"LIGHTS_CACHE_MAX_ENTRIES": 500,
+	"LIGHTS_CACHE_LOG": "INFO"
 }
 
