@@ -73,7 +73,6 @@ webapp/orders/
 │   ├── approval.py           Approver-/Poweruser-Aktionen ohne eigene Seite
 │   ├── reject_order.py       reject_order.html
 │   ├── calendar.py           calendar.html, _calendar.html
-│   ├── obs_request_complete.py  obs_request_complete.html
 │   └── status_flow.py        status_flow.html
 ├── mails.py                  Celery-Tasks für Benachrichtigungs-Mails
 ├── orderservices.py          Geschäftslogik (Kopieren, Löschen, Kalender, …)

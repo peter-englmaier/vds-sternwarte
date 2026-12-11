@@ -23,11 +23,16 @@
 </p>
 {% if orders|length > 0 %}
 
+{#
+  Removed by commit eea00e5: the route orders.obs_request_complete was moved to
+  obsolete/ (commit 848fb4e) and is no longer registered, so url_for() raised a
+  BuildError here.
 <p>
     <span style="margin-right:50px;"> 
         <a href="{{ url_for('orders.obs_request_complete') }}">Archivierte Anträge ansehen</a>.
     </span>
 </p>
+#}
 
 
 {# -------------------- ACTION REQUIRED -------------------- #}
