@@ -10,9 +10,9 @@
       </div>
         <form method="POST" action="" enctype="multipart/form-data">
             {{ form.hidden_tag() }}
-            <fieldset class="form-group">
+            <fieldset class="form-group mb-2">
                 <legend class="border-bottom mb-4">Benutzerprofil</legend>
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.username.label(class="form-control-label") }}
 
                     {% if form.username.errors %}
@@ -27,7 +27,7 @@
                     {% endif %}
                 </div>
 
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.firstname.label(class="form-control-label") }}
 
                     {% if form.firstname.errors %}
@@ -41,7 +41,7 @@
                         {{ form.firstname(class="form-control form-control-lg") }}
                     {% endif %}
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.surname.label(class="form-control-label") }}
 
                     {% if form.surname.errors %}
@@ -55,7 +55,7 @@
                         {{ form.surname(class="form-control form-control-lg") }}
                     {% endif %}
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.vds_number.label(class="form-control-label") }}
 
                     {% if form.vds_number.errors %}
@@ -70,7 +70,7 @@
                     {% endif %}
                 </div>
 
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.email.label(class="form-control-label") }}
                     {% if form.email.errors %}
                         {{ form.email(class="form-control form-control-lg is-invalid") }}
@@ -84,7 +84,7 @@
                     {% endif %}
                 </div>
 
-                <div class="form-group">
+                <div class="form-group mt-4 mb-2">
                     {{ form.picture.label() }}
                     {{ form.picture(class="form-control-file") }}
                     {% if form.picture.errors %}
@@ -94,16 +94,16 @@
                     {% endif %}
                 </div>
             </fieldset>
-            <div class="form-group">
+            <div class="form-group mt-3">
                 {{ form.submit(class="btn btn-primary") }}
             </div>
         </form>
-    <!-- Change password form, don't show for admin -->
-            {% if current_user.name != "admin" %}
+        <!-- Change password form, don't show for admin -->
+        {% if current_user.name != "admin" %}
         <form method="POST" action="">
             {{ password_form.hidden_tag() }}
-            <fieldset class="form-group">
-                <legend class="border-bottom mb-4">Passwort ändern</legend>
+            <fieldset class="form-group mb-2">
+                <legend class="border-bottom mt-4 mb-4">Passwort ändern</legend>
                 {% if not config.ALLOW_WEAK_PASSWORDS %}
                 <p class="form-text text-muted">
                     {{ password_form.password.description }}<br>
@@ -111,7 +111,7 @@
                 </p>
                 {% endif %}
                 {% for field in [password_form.current_password, password_form.password, password_form.confirm_password] %}
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ field.label(class="form-control-label") }}
                     {% if field.errors %}
                         {{ field(class="form-control form-control-lg is-invalid") }}

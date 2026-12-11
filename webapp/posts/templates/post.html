@@ -1,24 +1,24 @@
 {% extends "layout.html" %}
 {% block content %}
-  <article class="media content-section">
+  <article class="media content-section mb-4>
   {% if post.author.image_file == 'default.jpg' %}
-    <img class="rounded-circle article-img" src="{{ url_for('static', filename=post.author.image_file) }}">
+    <img class="rounded-circle article-img mt-2 mb-2" src="{{ url_for('static', filename=post.author.image_file) }}">
   {% else %}
-    <img class="rounded-circle article-img" src="{{ url_for('static', filename='profile_pics/' + post.author.image_file) }}">
+    <img class="rounded-circle article-img mt-2 mb-2" src="{{ url_for('static', filename='profile_pics/' + post.author.image_file) }}">
   {% endif %}
     <div class="media-body">
-      <div class="article-metadata">
-        <a class="mr-2" href="{{ url_for('users.user_posts', username=post.author.name) }}">{{ post.author.display_name() }}</a>
+      <div class="article-metadata border-0 mt-2 mb-2">
+        <a class="me-2" href="{{ url_for('users.user_posts', username=post.author.name) }}">{{ post.author.display_name() }}</a>
         <small class="text-muted">{{ post.date_posted.strftime('%Y-%m-%d') }}</small>
         {% if post.author == current_user %}
           <div>
-            <a class="btn btn-secondary btn-sm mt-1 mb-1" href="{{ url_for('posts.update_post', post_id=post.id) }}">Aktualisieren</a>
+            <a class="btn btn-secondary btn-sm mt-2 mb-2" href="{{ url_for('posts.update_post', post_id=post.id) }}">Aktualisieren</a>
             <button type="button" class="btn btn-danger btn-sm m-1" data-bs-toggle="modal" data-bs-target="#deleteModal">Löschen</button>
           </div>
         {% endif %}
       </div>
-      <h2 class="article-title">{{ post.title }}</h2>
-      <p class="article-content">{{ post.content }}</p>
+      <h3 class="article-title mb-2">{{ post.title }}</h3>
+      <p class="article-content mb-2">{{ post.content }}</p>
     </div>
   </article>
   <!-- Modal -->
