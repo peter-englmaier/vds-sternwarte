@@ -12,8 +12,8 @@ Feature: Vollständiger Workflow - Antrag erstellen, genehmigen, Poweruser melde
       | Testobservatorium | Teststandort |
     When I login as "joe@test.com" with password "JoePass1!"
     And I create the following Antraege:
-      | date       | type | remark        |
-      | 2026-12-01 | B    | Workflow Test |
+      | date      | type | remark        |
+      | today+30  | B    | Workflow Test |
     And I submit the last created Antrag
     And I logout
     When I login as "approver@test.com" with password "ApprPass1!"

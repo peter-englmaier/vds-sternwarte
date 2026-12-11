@@ -10,14 +10,14 @@ Feature: Antrag erstellen mit Testdatenbank
       | Testobservatorium | Teststandort |
     When I login as "joe@test.com" with password "JoePass1!"
     And I create the following Antraege:
-      | date       | type | remark      |
-      | 2026-12-01 | B    | Test Antrag |
+      | date      | type | remark      |
+      | today+30  | B    | Test Antrag |
     Then the orders list contains:
       | name       |
       | Joe Tester |
     And the observatory_reservation table contains:
-      | date       |
-      | 2026-12-01 |
+      | date      |
+      | today+30  |
 
   @db
   Scenario: joe kann ohne Datum keinen Antrag erstellen
