@@ -2,19 +2,19 @@
 {% block content %}
     <h1 class="mb-3">Posts by {{ user.name }} ({{ posts.total }})</h1>
     {% for post in posts.items %}
-        <article class="media content-section">
+        <article class="media content-section mb-4">
         {% if post.author.image_file == 'default.jpg' %}
-          <img class="rounded-circle article-img" src="{{ url_for('static', filename=post.author.image_file) }}">
+          <img class="rounded-circle article-img mt-2 mb-2" src="{{ url_for('static', filename=post.author.image_file) }}">
         {% else %}
-          <img class="rounded-circle article-img" src="{{ url_for('static', filename='profile_pics/' + post.author.image_file) }}">
+          <img class="rounded-circle article-img mt-2 mb-2" src="{{ url_for('static', filename='profile_pics/' + post.author.image_file) }}">
         {% endif %}
           <div class="media-body">
-            <div class="article-metadata">
-              <a class="mr-2" href="{{ url_for('users.user_posts', username=post.author.name) }}">{{ post.author.display_name() }}</a>
+            <div class="article-metadata border-0 mt-2 mb-2">
+              <a class="me-2" href="{{ url_for('users.user_posts', username=post.author.name) }}">{{ post.author.display_name() }}</a>
               <small class="text-muted">{{ post.date_posted.strftime('%Y-%m-%d') }}</small>
             </div>
-            <h2><a class="article-title" href="{{ url_for('posts.post', post_id=post.id) }}">{{ post.title }}</a></h2>
-            <p class="article-content">{{ post.content }}</p>
+            <h3 class="article-title mb-2"><a href="{{ url_for('posts.post', post_id=post.id) }}">{{ post.title }}</a></h3>
+            <p class="article-content mb-2">{{ post.content }}</p>
           </div>
         </article>
     {% endfor %}

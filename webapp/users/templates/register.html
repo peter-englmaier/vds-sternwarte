@@ -5,7 +5,7 @@
             {{ form.hidden_tag() }}
             <fieldset class="form-group">
                 <legend class="border-bottom mb-4">Benutzer registrieren</legend>
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.username.label(class="form-control-label") }}
 
                     {% if form.username.errors %}
@@ -19,7 +19,7 @@
                         {{ form.username(class="form-control form-control-lg") }}
                     {% endif %}
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.email.label(class="form-control-label") }}
                     {% if form.email.errors %}
                         {{ form.email(class="form-control form-control-lg is-invalid") }}
@@ -33,12 +33,12 @@
                     {% endif %}
                 </div>
                 <p>
-                    Bitte verwenden Sie exakt die gleichen Angaben wie in
+                    Bitte verwende exakt die gleichen Angaben wie in
                     <a href="https://easyverein.com/public/VdS/profile" target="_blank">VdS EasyVerein</a>.
-                    Ihr Benutzer kann sonst nicht freigeschaltet werden!
+                    Deine Benutzerkennung kann sonst nicht freigeschaltet werden!
                 </p>
 
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.firstname.label(class="form-control-label") }}
 
                     {% if form.firstname.errors %}
@@ -52,7 +52,7 @@
                         {{ form.firstname(class="form-control form-control-lg") }}
                     {% endif %}
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.surname.label(class="form-control-label") }}
 
                     {% if form.surname.errors %}
@@ -66,7 +66,7 @@
                         {{ form.surname(class="form-control form-control-lg") }}
                     {% endif %}
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.vds_number.label(class="form-control-label") }}
 
                     {% if form.vds_number.errors %}
@@ -81,7 +81,7 @@
                     {% endif %}
                 </div>
 
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.password.label(class="form-control-label") }}
                     {% if form.password.errors %}
                         {{ form.password(class="form-control form-control-lg is-invalid") }}
@@ -97,7 +97,7 @@
                         <small class="form-text text-muted">{{ form.password.description }}</small>
                     {% endif %}
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-2">
                     {{ form.confirm_password.label(class="form-control-label") }}
                     {% if form.confirm_password.errors %}
                         {{ form.confirm_password(class="form-control form-control-lg is-invalid") }}
@@ -111,14 +111,14 @@
                     {% endif %}
                 </div>
             </fieldset>
-            <div class="form-group mt-3">
+            <div class="form-group mt-2">
                 {{ form.submit(class="btn btn-primary") }}
             </div>
         </form>
     </div>
-    <div class="border-top pt-3">
+    <div class="mt-2">
         <small class="text-muted">
-            Du hast schon eine Benutzerkennung? <a class="ml-2" href="{{ url_for('users.login') }}">Hier anmelden</a>
+            Du hast schon eine Benutzerkennung? <a class="ms-2" href="{{ url_for('users.login') }}">Hier anmelden</a>
         </small>
     </div>
 {% endblock content %}
