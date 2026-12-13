@@ -140,7 +140,7 @@
             <tbody>
               <tr>
                 <td class="text-center">
-                  {{ header_form.telescope(size=1, class_='telescope_box') }}
+                  {{ header_form.telescope_id(size=1, class_='telescope_box') }}
                 </td>
                 <td class="text-center">
 
@@ -936,7 +936,7 @@ function renumberRowsInAllBlocks() {
         const controls = row.querySelectorAll('input[name], select[name], textarea[name]');
 
         // telescope/target pro Zeile mitschicken
-        addHidden(hidden, `positions-${globalIdx}-telescope`, telescopeVal);
+        addHidden(hidden, `positions-${globalIdx}-telescope_id`, telescopeVal);
         addHidden(hidden, `positions-${globalIdx}-target`, targetVal);
 
         // <<< WICHTIG: Block/Row für UI-Rekonstruktion >>>
@@ -946,7 +946,7 @@ function renumberRowsInAllBlocks() {
         controls.forEach((el) => {
           const key = fieldKeyFromName(el.name);
           if (!key) return;
-          if (key === 'telescope' || key === 'target') return;
+          if (key === 'telescope_id' || key === 'target') return;
           if (key === 'block_no' || key === 'row_in_block') return; // doppelt vermeiden (falls irgendwann gerendert)
           addHidden(hidden, `positions-${globalIdx}-${key}`, readValue(el));
         });
