@@ -114,7 +114,7 @@ class ObservationRequestPositionForm(FlaskForm):
     class Meta:
         csrf = False
     telescope_id = SelectField('Teleskop', choices=[], coerce=int_or_none, validators=[DataRequired()])
-    filterset = SelectField('Filterset', choices=[], coerce=int_or_none, validators=[DataRequired()])
+    filterset_id = SelectField('Filterset', choices=[], coerce=int_or_none, validators=[DataRequired()])
     target = StringField('Objekt-Name', validators=[DataRequired()])
     target_objecttype = SelectField('Objekttyp', choices=[], validators=[DataRequired()])
     target_coordinates = StringField('Target_coordinates')
@@ -133,7 +133,7 @@ class ObservationRequestPositionForm(FlaskForm):
         self.target_objecttype.choices = [('-1', 'Auswählen oder leerlassen')] + [
             (x.Objecttype, x.Objecttype) for x in objecttype_query()
         ]
-        self.filterset.choices = [('-2', 'Auswählen')] + [
+        self.filterset_id.choices = [('-2', 'Auswählen')] + [
             (x.name, x.name) for x in filterset_query(-1)
         ]
 

@@ -344,7 +344,7 @@ def position_data(position_items):
         {
             "telescope_id": pos.telescope_id,
             "target": pos.target,
-            "filterset": pos.filterset_id,
+            "filterset_id": pos.filterset_id,
             "target_objecttype": pos.target_objecttype,
             "target_coordinates": pos.target_coordinates,
             "target_coordinates_lock": pos.target_coordinates_lock != "0",
@@ -410,10 +410,10 @@ def set_position_choices(form, observatory_id):
         pos_form.telescope_id.choices = tel_choices
         selected_telescope_id = pos_form.telescope_id.data
         fs_choices = filterset_query(selected_telescope_id) if selected_telescope_id else []
-        if not pos_form.filterset.data:
-            pos_form.filterset.choices = [("", "Auswählen")] + [(x.id, x.name) for x in fs_choices]
+        if not pos_form.filterset_id.data:
+            pos_form.filterset_id.choices = [("", "Auswählen")] + [(x.id, x.name) for x in fs_choices]
         else:
-            pos_form.filterset.choices = [(x.id, x.name) for x in fs_choices]
+            pos_form.filterset_id.choices = [(x.id, x.name) for x in fs_choices]
 
 
 def apply_head(order_head, head_form):
@@ -471,7 +471,7 @@ def save_positions_service(form, order_id, form_data):
                 observation_request_id=order_id,
                 telescope_id=pos_form.telescope_id.data,
                 target=pos_form.target.data,
-                filterset_id=pos_form.filterset.data,
+                filterset_id=pos_form.filterset_id.data,
                 target_objecttype=pos_form.target_objecttype.data,
                 target_coordinates=pos_form.target_coordinates.data,
                 target_coordinates_lock=lock_db,
