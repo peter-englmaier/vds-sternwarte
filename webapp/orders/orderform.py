@@ -113,7 +113,7 @@ def int_or_none(value):
 class ObservationRequestPositionForm(FlaskForm):
     class Meta:
         csrf = False
-    telescope = SelectField('Teleskop', choices=[], coerce=int_or_none, validators=[DataRequired()])
+    telescope_id = SelectField('Teleskop', choices=[], coerce=int_or_none, validators=[DataRequired()])
     filterset = SelectField('Filterset', choices=[], coerce=int_or_none, validators=[DataRequired()])
     target = StringField('Objekt-Name', validators=[DataRequired()])
     target_objecttype = SelectField('Objekttyp', choices=[], validators=[DataRequired()])

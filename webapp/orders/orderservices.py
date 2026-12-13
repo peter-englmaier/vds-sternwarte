@@ -342,7 +342,7 @@ def position_data(position_items):
     """
     return [
         {
-            "telescope": pos.telescope_id,
+            "telescope_id": pos.telescope_id,
             "target": pos.target,
             "filterset": pos.filterset_id,
             "target_objecttype": pos.target_objecttype,
@@ -407,8 +407,8 @@ def set_position_choices(form, observatory_id):
     """
     tel_choices = [(x.id, x.name) for x in telescope_query(observatory_id)]
     for pos_form in form.positions:
-        pos_form.telescope.choices = tel_choices
-        selected_telescope_id = pos_form.telescope.data
+        pos_form.telescope_id.choices = tel_choices
+        selected_telescope_id = pos_form.telescope_id.data
         fs_choices = filterset_query(selected_telescope_id) if selected_telescope_id else []
         if not pos_form.filterset.data:
             pos_form.filterset.choices = [("", "Auswählen")] + [(x.id, x.name) for x in fs_choices]
@@ -469,7 +469,7 @@ def save_positions_service(form, order_id, form_data):
                 block_no=block_numbers[idx],
                 row_in_block=row_in_block,
                 observation_request_id=order_id,
-                telescope_id=pos_form.telescope.data,
+                telescope_id=pos_form.telescope_id.data,
                 target=pos_form.target.data,
                 filterset_id=pos_form.filterset.data,
                 target_objecttype=pos_form.target_objecttype.data,
@@ -535,7 +535,7 @@ def order_form_problems(form):
         problems.append("Bitte wähle über den Button „Kalender“ ein Datum aus.")
     if not form.head.observatory_name.data:
         problems.append("Bitte wähle ein Observatorium aus.")
-    if any(not pos_form.telescope.data for pos_form in form.positions):
+    if any(not pos_form.telescope_id.data for pos_form in form.positions):
         problems.append("Bitte wähle in jeder Aufnahmezeile ein Teleskop aus.")
     return problems
 
