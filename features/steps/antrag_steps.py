@@ -7,6 +7,21 @@ from webapp import db
 from webapp.model.db import Site, Observatory
 
 
+def resolve_date(value):
+    """Return an ISO date string; accepts 'today', 'today+N', 'today-N' or an ISO date.
+
+    Fixed dates age out of the 3-day window of the orders list, so features
+    should use relative dates.
+    """
+    import re
+    from datetime import date, timedelta
+    m = re.fullmatch(r'today(?:([+-])(\d+))?', value.strip())
+    if not m:
+        return value
+    days = int(m.group(2) or 0) * (-1 if m.group(1) == '-' else 1)
+    return (date.today() + timedelta(days=days)).isoformat()
+
+
 @given(u'the following observatories exist:')
 def create_observatories_from_table(context):
     for row in context.table:
@@ -37,7 +52,7 @@ def create_antraege_from_table(context):
     for row in context.table:
         response = context.client.post('/actionhandler', data={
             'action': 'save_order',
-            'head-request_date': row['date'],
+            'head-request_date': resolve_date(row['date']),
             'head-observatory_name': str(obs.id),
             'head-poweruser_name': '',
             'head-request_type': row['type'],
@@ -100,14 +115,14 @@ def observatory_reservation_contains(context):
     from webapp.model.db import ObservatoryReservation
     from datetime import date, datetime
     for row in context.table:
-        expected_date = date.fromisoformat(row['date'])
+        expected_date = date.fromisoformat(resolve_date(row['date']))
         # The date column stores a date object (via date_sanitize).
         # Cast both sides to string in ISO format for a reliable SQLite comparison.
         reservation = ObservatoryReservation.query.filter(
             db.cast(ObservatoryReservation.date, db.String).like(f'{expected_date}%')
         ).first()
         assert reservation is not None, \
-            f'No reservation found for date {row["date"]} in observatory_reservation table'
+            f'No reservation found for date {expected_date} in observatory_reservation table'
 
 
 @when(u'I open the form for a new Antrag')

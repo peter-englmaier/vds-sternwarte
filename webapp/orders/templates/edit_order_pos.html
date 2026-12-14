@@ -23,7 +23,7 @@
 
   {% if current_user.is_authenticated %}
 
-  <div style="display:flex; justify-content:space-between; align-items:center;">
+  <div class="mt-2 mb-2">
     <span>
       Antragssteller: {{ current_user.firstname }} {{ current_user.surname }} ({{ current_user.name }})
       {% if not is_new %}Status: {{ form.head.status_label.data }}{% endif %}
@@ -87,12 +87,12 @@
       <tr>
         <td >{{ form.head.poweruser_name() }}</td>
         <td >{{ form.head.request_type() }}</td>
-        <td >{{ form.head.remark(style="width: 100%") }}</td>
+        <td >{{ form.head.remark(class="w-100") }}</td>
       </tr>
     </tbody>
   </table>
 
-  <hr style="margin-top:10px; margin-bottom:20px;">
+  <hr class="mt-2 mb-2">
 
   <!-- Block-Toolbar -->
   <div class="d-flex justify-content-center gap-2 flex-wrap mb-2">
@@ -152,22 +152,22 @@
                       <label class="form-check-label">Koordinaten eingeben (Epoche J2000)</label>
                       <span data-bs-toggle="tooltip" data-bs-placement="top"
                             title="Auch bei Eingabe von Koordinaten einen Katalogobjektnamen angeben.
-                              &#10;Existiert kein Katalogobjektname, dann benutzerdefinierten Objektnamen angeben.
-                              &#10;Nach beidem kann zukünftig in der Datenbank gesucht werden.">
+Existiert kein Katalogobjektname, dann benutzerdefinierten Objektnamen angeben.
+Nach beidem kann zukünftig in der Datenbank gesucht werden.">
                         <i class="bi bi-question-circle text-info"></i>
                       </span>
                     </div>
                   </div>
 
                   <!-- Koordinatenbereich -->
-                  <div class="coord-fields mt-2 d-none d-flex flex-wrap align-items-center gap-3">
-                    <label class="mb-1">Rektaszension (RA):</label>
+                  <div class="coord-fields d-flex mt-2 d-none d-flex flex-wrap align-items-center gap-3 justify-content-center">
+                    <label class="mb-1">RA:</label>
                     <input type="number" class="ra-h form-control form-control-sm" placeholder="h" min="0" max="23" style="width:60px;">
                     <input type="number" class="ra-m form-control form-control-sm" placeholder="m" min="0" max="59" style="width:60px;">
                     <input type="number" class="ra-s form-control form-control-sm" placeholder="s" step="0.01" min="0" max="59.999" style="width:80px;">
 
-                    <label class="mb-1">Deklination (Dec):</label>
-                    <select class="dec-sign form-control form-control-sm" style="width:60px;">
+                    <label class="mb-1">DEC:</label>
+                    <select class="dec-sign form-control form-control-sm" style="width:30px;">
                       <option value="+">+</option>
                       <option value="-">−</option>
                     </select>
@@ -731,6 +731,7 @@ document.getElementById('copy-active')?.addEventListener('click', () => {
   b.after(clone);
   registerTelescopeBoxListeners(clone);
   setActive(clone);
+  updateBlockMoveButtons();
   renumberAllBlocks();
   renumberRowsInAllBlocks();
 });

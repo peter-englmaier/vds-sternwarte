@@ -1,13 +1,16 @@
 """Ordner mit Light-Frames auf der Nextcloud lesen (WebDAV, ohne Mount).
 
 Die App fragt die Nextcloud direkt per WebDAV (PROPFIND, Depth 1) ab.
-Es ist nur die Python-Standardbibliothek nötig.
+Neben der Python-Standardbibliothek ist nur defusedxml nötig (sicheres XML-Parsing).
 Die App bzw. der Container muss <nextcloud.sternfreunde.de> über HTTPS erreichen können.
 
 Konfiguration (config.json oder Umgebungsvariablen mit Präfix FLASK_):
 
     LIGHTS_WEBDAV_URL       z. B. https://nextcloud.sternfreunde.de/remote.php/dav/
                             files/shareuser-vds/VdS_Remote-Sternwarte/
+                            oder ein lokaler Ordner, z. B. file:///data/lights/
+                            (dann ohne WebDAV, direkt aus dem Dateisystem;
+                            USER/PASSWORD werden nicht verwendet)
     LIGHTS_WEBDAV_USER      Nextcloud-Benutzer
     LIGHTS_WEBDAV_PASSWORD  Nextcloud-App-Passwort (nur Leserechte)
     LIGHTS_CACHE_SECONDS    Gültigkeit eines Ordnerinhalts im Cache in Sekunden (Standard 3600)
@@ -30,15 +33,18 @@ solange die Struktur nicht verändert wird.
 
 import base64
 import logging
+import os
 import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
+from defusedxml import DefusedXmlException
+from defusedxml.ElementTree import ParseError
+from defusedxml.ElementTree import fromstring as safe_fromstring
 from flask import current_app
 
 # TODO: Zu klären ob auch XIFS gezählt werden sollen.
@@ -46,6 +52,8 @@ FITS_EXT = ('.fits', '.fit', '.fts')
 DEFAULT_CACHE_SECONDS = 3600
 DEFAULT_CACHE_MAX_ENTRIES = 500
 TIMEOUT_SECONDS = 10
+# file: lokaler Ordner (os.scandir), http/https: WebDAV (PROPFIND)
+ALLOWED_SCHEMES = ('https', 'http', 'file')
 
 # nc:contained-file-count: Anzahl Dateien direkt im Unterordner (nicht rekursiv)
 PROPFIND_BODY = (
@@ -168,14 +176,23 @@ def list_folder(path=''):
 
     ttl, max_entries = _cache_limits()
 
-    key = ('webdav', url, path)
+    scheme = urllib.parse.urlsplit(url).scheme.lower()
+    if scheme not in ALLOWED_SCHEMES:
+        raise LightsStorageError(
+            f'LIGHTS_WEBDAV_URL hat das nicht unterstützte Schema „{scheme}“ '
+            f'(erlaubt: {", ".join(ALLOWED_SCHEMES)}).')
+
+    key = (scheme, url, path)
     cached = _cache.get(key)
     if cached and time.monotonic() - cached[0] < ttl:
         _log(logging.DEBUG, 'Treffer /%s', path)
         return cached[1]
     try:
-        listing = _list_webdav(
-            url, config.get('LIGHTS_WEBDAV_USER'), config.get('LIGHTS_WEBDAV_PASSWORD'), path)
+        if scheme == 'file':
+            listing = _list_local(url, path)
+        else:
+            listing = _list_webdav(
+                url, config.get('LIGHTS_WEBDAV_USER'), config.get('LIGHTS_WEBDAV_PASSWORD'), path)
     except LightsStorageError as exc:
         _log(logging.ERROR, 'Laden von /%s fehlgeschlagen: %s', path, exc)
         raise
@@ -283,9 +300,12 @@ def _list_webdav(base_url, user, password, path):
     if user:
         token = base64.b64encode(f'{user}:{password or ""}'.encode()).decode()
         headers['Authorization'] = f'Basic {token}'
+    if urllib.parse.urlsplit(url).scheme.lower() not in ('https', 'http'):
+        raise LightsStorageError('WebDAV ist nur über http:// oder https:// möglich.')
     request = urllib.request.Request(url, data=PROPFIND_BODY, method='PROPFIND', headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        # B310 unterdrückt: Schema ist direkt darüber auf http/https beschränkt
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310
             body = response.read()
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):
@@ -299,11 +319,54 @@ def _list_webdav(base_url, user, password, path):
     return parse_propfind(body, url, path)
 
 
+def _list_local(base_url, path):
+    """Lokalen Ordner (LIGHTS_WEBDAV_URL = file:///...) direkt im Dateisystem lesen."""
+    root = os.path.realpath(urllib.request.url2pathname(urllib.parse.urlsplit(base_url).path))
+    folder = os.path.realpath(os.path.join(root, *path.split('/'))) if path else root
+    # Symlinks dürfen nicht aus dem Wurzelordner herausführen
+    if not _inside(root, folder):
+        raise LightsStorageError('Ungültiger Pfad.')
+    listing = FolderListing(path=path)
+    try:
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                if entry.is_symlink() and not _inside(root, entry.path):
+                    continue  # Symlink aus dem Wurzelordner heraus: nicht anzeigen
+                is_dir = entry.is_dir()
+                _classify(listing, entry.name, is_dir)
+                if is_dir and not entry.name.startswith('.'):
+                    count = _count_files(entry.path)
+                    if count is not None:
+                        listing.folder_files[entry.name] = count
+    except (FileNotFoundError, NotADirectoryError):
+        raise LightsStorageError(f'Ordner „{path or "/"}“ nicht gefunden.') from None
+    except PermissionError:
+        raise LightsStorageError(f'Kein Zugriff auf Ordner „{path or "/"}“.') from None
+    except OSError as exc:
+        raise LightsStorageError(f'Ordner „{path or "/"}“ nicht lesbar ({exc.strerror}).') from None
+    return _finish(listing)
+
+
+def _inside(root, path):
+    """True, wenn path (nach Auflösen von Symlinks) im Wurzelordner root liegt."""
+    return os.path.commonpath([root, os.path.realpath(path)]) == root
+
+
+def _count_files(folder):
+    """Anzahl Dateien direkt im Ordner (nicht rekursiv) wie nc:contained-file-count; None bei Fehler."""
+    try:
+        with os.scandir(folder) as entries:
+            return sum(1 for entry in entries if entry.is_file())
+    except OSError:
+        return None
+
+
 def parse_propfind(body, folder_url, path=''):
     """Multistatus-Antwort eines PROPFIND (Depth 1) auswerten."""
     try:
-        root = ET.fromstring(body)
-    except ET.ParseError:
+        # defusedxml lehnt Entity-Expansion und externe Entities ab (B314)
+        root = safe_fromstring(body)
+    except (ParseError, DefusedXmlException):
         raise LightsStorageError('Unerwartete Antwort der Nextcloud.') from None
 
     own = urllib.parse.unquote(urllib.parse.urlsplit(folder_url).path).rstrip('/')

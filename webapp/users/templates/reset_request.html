@@ -3,7 +3,7 @@
     <div class="content-section">
         <form method="POST" action="">
             {{ form.hidden_tag() }}
-            <fieldset class="form-group">
+            <fieldset class="form-group mb-2">
                 <legend class="border-bottom mb-4">Passwort zurücksetzen</legend>
                 <div class="form-group">
                     {{ form.email.label(class="form-control-label") }}
@@ -19,7 +19,7 @@
                     {% endif %}
                 </div>
             </fieldset>
-            <div class="form-group">
+            <div class="form-group mt-3">
                 {{ form.submit(class="btn btn-primary") }}
             </div>
         </form>
