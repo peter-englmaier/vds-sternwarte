@@ -373,7 +373,6 @@ document.getElementById('calendar-container-modal')?.addEventListener('hidden.bs
   }
 });
 
-{% if is_new %}
 /* ===================== Observatorium -> Teleskope (nur neuer Antrag) ===================== */
 document.getElementById('observatory_select')?.addEventListener('change', function () {
   const selects = document.querySelectorAll('#positions-root select.telescope_box');
@@ -399,7 +398,6 @@ document.getElementById('observatory_select')?.addEventListener('change', functi
       });
     });
 });
-{% endif %}
 
 /* ===================== Expert Fields (safe + disables hidden required) ===================== */
 function setExpertFieldsEnabled(enabled) {
