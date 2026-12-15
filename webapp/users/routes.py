@@ -8,7 +8,8 @@ from webapp.users.utils import role_required
 from webapp.users.forms import (RegistrationForm, LoginForm, UpdateAccountForm,
                                    ChangePasswordForm,
                                    RequestResetForm, ResetPasswordForm)
-from webapp.users.utils import check_password_strength, save_picture, send_reset_email
+from webapp.users.utils import check_password_strength, save_picture, send_reset_email, PictureError
+from werkzeug.exceptions import RequestEntityTooLarge
 from sqlalchemy import func
 from webapp.orders.constants import USER_ROLE_GUEST
 from webapp.orders.mails import send_welcome_email
@@ -107,6 +108,15 @@ def logout():
 @users.route("/account", methods=['GET', 'POST'])
 @login_required
 def account():
+    if request.method == 'POST':
+        # Limit only this request; a global MAX_CONTENT_LENGTH would also hit the admin data import.
+        max_bytes = current_app.config['PROFILE_PICTURE_MAX_BYTES']
+        request.max_content_length = max_bytes
+        try:
+            request.files  # parse the upload now; raises if the request is too large
+        except RequestEntityTooLarge:
+            flash(f'Die Datei ist zu groß. Sie darf höchstens {max_bytes / 1024 / 1024:g} MB groß sein.', 'danger')
+            return redirect(url_for('users.account'))
     form = UpdateAccountForm()
     password_form = ChangePasswordForm(prefix='pw')
     if password_form.submit.data:
@@ -135,16 +145,19 @@ def account():
                     return redirect(url_for('users.password_changed'))
     elif form.validate_on_submit():
         if form.picture.data:
-            picture_file = save_picture(form.picture.data)
-            current_user.image_file = picture_file
-        current_user.name = form.username.data
-        current_user.email = form.email.data
-        current_user.firstname = form.firstname.data
-        current_user.surname = form.surname.data
-        current_user.vds_number = form.vds_number.data
-        db.session.commit()
-        flash('Your account has been updated!', 'success')
-        return redirect(url_for('users.account'))
+            try:
+                current_user.image_file = save_picture(form.picture.data)
+            except PictureError as exc:
+                form.picture.errors.append(str(exc))
+        if not form.picture.errors:
+            current_user.name = form.username.data
+            current_user.email = form.email.data
+            current_user.firstname = form.firstname.data
+            current_user.surname = form.surname.data
+            current_user.vds_number = form.vds_number.data
+            db.session.commit()
+            flash('Your account has been updated!', 'success')
+            return redirect(url_for('users.account'))
     if request.method == 'GET' or not form.submit.data:
         form.username.data = current_user.name
         form.email.data = current_user.email
