@@ -54,16 +54,45 @@ def role_required(role_name):
     return decorator
 
 
+class PictureError(Exception):
+    """The uploaded profile picture cannot be used; the message is meant for the user."""
+
+
 def save_picture(form_picture):
+    """Save an uploaded profile picture as a thumbnail in ``static/profile_pics``.
+
+    The size in pixels is checked from the image header, before the image is
+    decoded, so that a small file cannot unpack to gigabytes of memory.
+    The limit is ``PROFILE_PICTURE_MAX_PIXELS``.
+
+    :param form_picture: uploaded file (``FileStorage``).
+    :return: file name of the saved picture.
+    :raises PictureError: if the file is not a usable image or is too large.
+    """
     random_hex = secrets.token_hex(8)
     _, f_ext = os.path.splitext(form_picture.filename)
     picture_fn = random_hex + f_ext
     picture_path = os.path.join(current_app.root_path, 'static/profile_pics', picture_fn)
 
+    max_pixels = current_app.config['PROFILE_PICTURE_MAX_PIXELS']
+    too_large = PictureError(
+        f'Das Bild ist zu groß. Es darf höchstens {max_pixels / 1_000_000:g} Megapixel haben.')
     output_size = (125, 125)
-    i = Image.open(form_picture)
-    i.thumbnail(output_size)
-    i.save(picture_path)
+    try:
+        i = Image.open(form_picture)  # reads the header only
+        if i.width * i.height > max_pixels:
+            raise too_large
+        i.thumbnail(output_size)
+        i.save(picture_path)
+    except PictureError:
+        raise
+    except Image.DecompressionBombError:  # Pillow's own, higher limit
+        raise too_large
+    except OSError as exc:  # unreadable or damaged image, mode not storable in the format
+        current_app.logger.info("Profilbild abgelehnt: %s", exc)
+        if os.path.exists(picture_path):
+            os.remove(picture_path)
+        raise PictureError('Die Datei ist kein gültiges Bild (JPG oder PNG).')
 
     return picture_fn
 

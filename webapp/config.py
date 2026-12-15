@@ -43,6 +43,9 @@ class Config:
         'SESSION_COOKIE_SECURE',
         default=str(ENVIRONMENT).upper() == 'PRODUCTION',
     )
+    # Profilbild-Upload: maximale Größe des Requests in Bytes und maximale Pixelzahl (Breite x Höhe)
+    PROFILE_PICTURE_MAX_BYTES = int(config.get('PROFILE_PICTURE_MAX_BYTES', 10 * 1024 * 1024))
+    PROFILE_PICTURE_MAX_PIXELS = int(config.get('PROFILE_PICTURE_MAX_PIXELS', 50_000_000))
     # Lights-Ordner auf der Nextcloud (WebDAV)
     LIGHTS_WEBDAV_URL = config.get('LIGHTS_WEBDAV_URL')
     LIGHTS_WEBDAV_USER = config.get('LIGHTS_WEBDAV_USER')

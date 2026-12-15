@@ -45,6 +45,8 @@ class TestConfig:
     ADMIN_EMAIL = 'admin@test.com'
     ADMIN_PASSWORD = 'TestAdmin1!'
     ALLOW_WEAK_PASSWORDS = False
+    PROFILE_PICTURE_MAX_BYTES = 10 * 1024 * 1024
+    PROFILE_PICTURE_MAX_PIXELS = 50_000_000
 
 
 # ---------------------------------------------------------------------------
