@@ -22,7 +22,7 @@ from webapp.orders.orderservices import (
     apply_head,
     save_positions_service,
     submit_order_service,
-    order_form_problems,
+    order_form_errors,
     prepare_reservation_service,
     error_reference,
     save_failed_message,
@@ -92,9 +92,9 @@ def actionhandler():
     # Read head and positions from gui and save them as new observation request
     if action in ("save_order", "submit_new_order"):
         form = ObservationRequestPositionsForm(request.form)
-        problems = order_form_problems(form)
-        if problems:
-            for message in problems:
+        errors = order_form_errors(form)
+        if errors:
+            for message in errors:
                 flash(message, "warning")
             set_position_choices(form, form.head.observatory_name.data)
             blocks = group_blocks(posted_block_numbers(request.form, len(form.positions)))
