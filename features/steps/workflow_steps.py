@@ -93,3 +93,36 @@ def poweruser_meldung_has_availability(context, expected_availability):
         f'No PoweruserMeldung found for order_id={context.last_order_id}'
     assert meldung.availability == expected_availability, \
         f'Expected availability={expected_availability}, got {meldung.availability}'
+
+
+@when(u'the approver assigns "{email}" as poweruser to the last Antrag')
+def approver_assigns_poweruser(context, email):
+    from webapp.model.db import User
+    assert hasattr(context, 'last_order_id'), 'No last_order_id on context'
+    target = User.query.filter_by(email=email).first()
+    assert target is not None, f'No user with email {email}'
+    context.response = context.client.post('/approver/assign_poweruser', data={
+        'order_id': str(context.last_order_id),
+        'poweruser_user_id': str(target.id),
+    })
+    assert context.response.status_code == 200, \
+        f'assign_poweruser returned {context.response.status_code}'
+
+
+@then(u'the last Antrag has no poweruser assigned')
+def last_antrag_has_no_poweruser(context):
+    from webapp.model.db import ObservationRequest
+    db.session.expire_all()
+    order = ObservationRequest.query.get(context.last_order_id)
+    assert order.request_poweruser_id is None, \
+        f'Poweruser {order.request_poweruser_id} was assigned to the Antrag'
+
+
+@then(u'the last Antrag has the status "{label}"')
+def last_antrag_has_status(context, label):
+    from webapp.model.db import ObservationRequest
+    from webapp.orders.constants import ORDER_STATUS_LABELS
+    db.session.expire_all()
+    order = ObservationRequest.query.get(context.last_order_id)
+    actual = ORDER_STATUS_LABELS.get(order.status, order.status)
+    assert actual == label, f'Antrag has status "{actual}", expected "{label}"'
