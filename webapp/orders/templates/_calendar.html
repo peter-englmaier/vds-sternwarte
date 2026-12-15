@@ -16,15 +16,19 @@
         {% set is_past = (year < today_year) or
                          (year == today_year and month < today_month) or
                          (year == today_year and month == today_month and day <= today_day) %}
+        {% set is_selected = day == selected_day %}
         <td
-          {% if picker and not is_past and day not in approved_days and day not in planned_days %}
+          {% if is_selected %}data-selected="true"{% endif %}
+          {% if picker and not is_past and (is_selected or (day not in approved_days and day not in planned_days)) %}
               data-day="{{ day }}" data-month="{{ month }}" data-year="{{ year }}"
               onclick="selectDate(this, '{{ target_id }}', '{{ display_id }}')"
-              class="table-success"
+              class="{{ 'table-primary border border-3 border-primary fw-bold' if is_selected else 'table-success' }}"
               style="cursor: pointer;"
           {% else %}
               style="cursor:not-allowed;"
-                {% if is_past %}
+                {% if is_selected %}
+                  class="table-primary border border-3 border-primary fw-bold"
+                {% elif is_past %}
                   class="table-secondary" 
                 {% else %}
                   {% if day in approved_days %} class="table-danger"

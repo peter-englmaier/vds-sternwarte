@@ -22,6 +22,18 @@
                 event.detail.headers["X-CSRFToken"] = token.content;
             }
         });
+
+        // Date picker: tell the server which date is selected right now, so that it
+        // opens in that month and highlights the day. The URL of the "Kalender" button
+        // is fixed when the page is loaded and does not know about a date picked later.
+        document.addEventListener("htmx:configRequest", function (event) {
+            if (event.detail.verb !== "get" || event.detail.path.indexOf("/orders/show_calendar") === -1) return;
+            var targetId = new URL(event.detail.path, window.location.origin).searchParams.get("target_id");
+            var input = targetId && document.getElementById(targetId);
+            if (input && input.value) {
+                event.detail.parameters["selected"] = input.value;
+            }
+        });
     </script>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='main.css') }}">
 

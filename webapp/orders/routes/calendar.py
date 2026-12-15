@@ -38,7 +38,11 @@ def show_calendar():
 
     Shows planned and approved days and the moon phases. Query parameters:
 
-    * ``year``, ``month``: month to show, default is the current month.
+    * ``selected``: date (``YYYY-MM-DD``) the user has chosen before. It is
+      highlighted, and its month is shown unless ``year``/``month`` are given.
+      Invalid values are ignored.
+    * ``year``, ``month``: month to show, default is the month of ``selected``
+      or else the current month.
     * ``picker``: show the calendar as date picker.
     * ``target_id``, ``display_id``: ids of the input and display elements the
       date picker fills.
@@ -47,8 +51,10 @@ def show_calendar():
 
     :return: rendered ``calendar.html`` or ``_calendar.html``.
     """
-    year = request.args.get("year", default=datetime.now().year, type=int)
-    month = request.args.get("month", default=datetime.now().month, type=int)
+    selected = request.args.get("selected", type=date.fromisoformat)  # None if missing or invalid
+    shown = selected or datetime.now()
+    year = request.args.get("year", default=shown.year, type=int)
+    month = request.args.get("month", default=shown.month, type=int)
     picker = request.args.get("picker", default=False, type=bool)
     target_id = request.args.get("target_id", default="request_date", type=ValidHTMLId)
     display_id = request.args.get("display_id", default="selected_date_display", type=ValidHTMLId)
@@ -75,6 +81,7 @@ def show_calendar():
         phase7_moon_days=phase7_moon_days,
         month=month,
         year=year,
+        selected_day=selected.day if selected and (selected.year, selected.month) == (year, month) else None,
         today_day=today.day,
         today_month=today.month,
         today_year=today.year,
