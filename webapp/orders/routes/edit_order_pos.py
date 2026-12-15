@@ -32,6 +32,7 @@ from webapp.orders.orderservices import (
     save_failed_message,
     reservation_error_message,
     can_edit_order,
+    future_date_error,
 )
 from webapp.users.utils import role_required
 
@@ -153,6 +154,10 @@ def edit_order_pos(order_id):
     # POST save_order or submit-order: Kopf + Positionen speichern (inkl. block_no / row_in_block)
     # -------------------------
     if action == "save_order" or action == "submit_order":
+        date_error = future_date_error(form.head.request_date.data)
+        if date_error:
+            flash(date_error, "warning")
+            return redirect(url_for("orders.edit_order_pos", order_id=order_id))
         # Kopf speichern
         apply_head(order_head, form.head)
         order_head.name = form.head.requester_name.data

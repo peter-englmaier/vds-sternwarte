@@ -1,9 +1,8 @@
 Feature: Plandatum wird auch beim späteren Abschicken geprüft
 
-  # Bekannter Fehler: Wird ein gespeicherter Antrag wieder geöffnet und
-  # abgeschickt, wird das Datum nicht mehr geprüft. Dieses Szenario beschreibt
-  # das gewünschte Verhalten und schlägt fehl, solange der Fehler besteht.
-  @db @bug
+  # Regression: Wird ein gespeicherter Antrag wieder geöffnet und abgeschickt,
+  # muss das Datum erneut geprüft werden.
+  @db
   Scenario: Gespeicherter Antrag kann nicht mit einem Datum in der Vergangenheit abgeschickt werden
     Given the following users are registered:
       | name | firstname | surname | email        | password  | group      |
