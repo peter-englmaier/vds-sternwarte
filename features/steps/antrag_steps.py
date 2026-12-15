@@ -141,3 +141,42 @@ def new_antrag_form_shows_head_and_positions(context):
     assert 'name="head-request_date"' in page, 'Head fields missing'
     assert 'positions-0-exposure_count' in page, 'Position fields missing'
     assert 'value="submit_new_order"' in page, 'Submit button for new orders missing'
+
+
+@when(u'I reopen the last created Antrag, set the date to "{value}" and submit it')
+def reopen_and_submit_with_date(context, value):
+    obs = Observatory.query.first()
+    order_id = context.last_order_id
+    # open the saved draft like the browser does
+    page = context.client.get(f'/orders/{order_id}/edit')
+    assert page.status_code == 200, f'Edit page returned {page.status_code}'
+    context.response = context.client.post(f'/orders/{order_id}/edit', data={
+        'action': 'submit_order',
+        'head-request_date': resolve_date(value),
+        'head-requester_name': 'Joe Tester',
+        'head-observatory_name': str(obs.id),
+        'head-poweruser_name': '',
+        'head-request_type': 'B',
+        'head-remark': 'Nur gespeichert',
+    }, follow_redirects=True)
+
+
+@then(u'the last Antrag was not submitted')
+def last_antrag_not_submitted(context):
+    from webapp.model.db import ObservationRequest
+    from webapp.orders.constants import ORDER_STATUS_CREATED
+    db.session.expire_all()
+    order = ObservationRequest.query.get(context.last_order_id)
+    assert order.status == ORDER_STATUS_CREATED, \
+        f'Antrag was submitted (status {order.status}) although its date is in the past'
+
+
+@then(u'the last Antrag still has the date "{value}"')
+def last_antrag_has_date(context, value):
+    from datetime import date
+    from webapp.model.db import ObservationRequest
+    db.session.expire_all()
+    order = ObservationRequest.query.get(context.last_order_id)
+    expected = date.fromisoformat(resolve_date(value))
+    assert order.request_date.date() == expected, \
+        f'Antrag date is {order.request_date.date()}, expected {expected}'
