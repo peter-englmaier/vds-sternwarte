@@ -16,9 +16,20 @@ from flask_login import current_user, login_required
 from webapp import db
 from webapp.model.db import User, ObservationRequest, ObservatoryReservation
 from webapp.orders import orders  # blueprint object
-from webapp.orders.constants import ORDER_STATUS_PU_ACCEPTED, ORDER_STATUS_PU_ASSIGNED, ORDER_STATUS_APPROVED
+from webapp.orders.constants import (
+    ORDER_STATUS_PU_ACCEPTED, ORDER_STATUS_PU_ASSIGNED, ORDER_STATUS_APPROVED,
+    ORDER_STATUS_WAITING, ORDER_STATUS_PU_REJECTED,
+)
 from webapp.orders.mails import send_approve_email, send_accept_email, send_putime_email
 from webapp.users.utils import role_required
+
+# Stati, in denen der Approver einen Poweruser (neu) zuweisen darf
+ASSIGNABLE_STATUSES = (
+    ORDER_STATUS_WAITING,
+    ORDER_STATUS_APPROVED,
+    ORDER_STATUS_PU_ASSIGNED,
+    ORDER_STATUS_PU_REJECTED,
+)
 
 
 # --------------------------------------------------------------------
@@ -71,7 +82,9 @@ def approver_assign_poweruser():
     background (:func:`webapp.orders.mails.send_approve_email`).
 
     :return: HTML fragment that replaces the assignment slot, or an error
-        fragment if a field is missing.
+        fragment if a field is missing, the user is not a poweruser or the
+        order is not in a status that allows the assignment
+        (:data:`ASSIGNABLE_STATUSES`). Nothing is changed in that case.
     :raises NotFound: if the order does not exist.
     """
     order_id = request.form.get("order_id", type=int)
@@ -82,6 +95,13 @@ def approver_assign_poweruser():
         return f'<span id="pu-assign-feedback-{safe_order_id}" class="text-danger ms-2">Bitte Poweruser wählen</span>'
 
     order = ObservationRequest.query.get_or_404(order_id)
+    safe_order_id = escape(order_id)
+    if order.status not in ASSIGNABLE_STATUSES:
+        return f'<span id="pu-assign-feedback-{safe_order_id}" class="text-danger ms-2">In diesem Status kann kein Poweruser zugewiesen werden</span>'
+    pu_user = User.query.get(poweruser_user_id)
+    if pu_user is None or not pu_user.has_role('poweruser'):
+        return f'<span id="pu-assign-feedback-{safe_order_id}" class="text-danger ms-2">Der gewählte Benutzer ist kein Poweruser</span>'
+
     try:
         order.request_poweruser_id = poweruser_user_id
         order.status = ORDER_STATUS_PU_ASSIGNED
@@ -101,17 +121,12 @@ def approver_assign_poweruser():
             print(f"Es ist ein Fehler aufgetreten: {e}.")
             db.session.rollback()
 
-    pu_user = User.query.get(poweruser_user_id)
-    if pu_user:
-        pu_name = pu_user.display_name()
-    else:
-        pu_name = None
+    pu_name = pu_user.display_name()
 
     # notify requester and poweruser
     order_url = url_for('orders.show_order_positions', order_id=order_id, _external=True)
     send_approve_email.delay(order_id, current_user.id, order_url, None)
 
-    safe_order_id = escape(order_id)
     return f"""
 
 <span id="pu-assign-slot-{safe_order_id}">
