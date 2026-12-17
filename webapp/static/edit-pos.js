@@ -25,6 +25,7 @@ function setExpertFieldsEnabled(enabled) {
     });
   });
 }
+
 function toggleExpertFields() {
   const expertSwitch = document.getElementById('expert_switch');
   if (!expertSwitch) {
@@ -49,6 +50,7 @@ function updateBlockMoveButtons() {
   if (moveDown) moveDown.style.display = show ? '' : 'none';
   if (deleteActive) deleteActive.style.display = show ? '' : 'none';
 }
+
 function renumberAllBlocks() {
   const blocks = document.querySelectorAll('#positions-root .position-block');
   blocks.forEach((block, idx) => {
@@ -61,6 +63,7 @@ function getActiveBlock() {
   return document.querySelector('#positions-root .position-block.active')
       || document.querySelector('#positions-root .position-block');
 }
+
 function setActive(block) {
   document.querySelectorAll('#positions-root .position-block').forEach(b => {
     b.classList.remove('active','border-primary');
@@ -111,6 +114,7 @@ function deepCloneBlock(block) {
   });
   return clone;
 }
+
 /* Klone eine einzelne Zeile (<tr> aus rows-body) inkl. aller Feldwerte. */
 function deepCloneRow(row) {
   const clone = row.cloneNode(true);
@@ -124,6 +128,7 @@ function deepCloneRow(row) {
   });
   return clone;
 }
+
 function clearBlockInputs(block) {
   block.querySelectorAll('input, textarea').forEach(i => {
     if (i.type === 'checkbox' || i.type === 'radio') i.checked = false;
@@ -139,12 +144,14 @@ function moveBlockUp(block) {
     block.parentNode.insertBefore(block, prev);
   }
 }
+
 function moveBlockDown(block) {
   const next = block.nextElementSibling;
   if (next && next.classList.contains('position-block')) {
     block.parentNode.insertBefore(next, block);
   }
 }
+
 function deleteBlock(block) {
   const root = document.getElementById('positions-root');
   const blocks = root.querySelectorAll('.position-block');
@@ -209,7 +216,9 @@ function clampCoordinateValue(input, min, max) {
   if (value < min) input.value = min;
   if (value > max) input.value = max;
 }
+
 function pad2(v){ v=String(v??'').trim(); if(v==='') return '00'; return v.padStart(2,'0'); }
+
 function padSec(v){
   if(v===''||v==null) return '00.00';
   const n=Number(v); if(Number.isNaN(n)) return '00.00';
@@ -343,6 +352,7 @@ document.addEventListener('change', (e) => {
     if (coords) coords.classList.toggle('d-none', !e.target.checked);
   }
 });
+
 document.addEventListener('input', (e) => {
   const block = e.target.closest('.position-block');
   if (!block) return;
@@ -387,10 +397,12 @@ document.getElementById('move-up')?.addEventListener('click', () => {
   const b = getActiveBlock(); if (!b) return;
   moveBlockUp(b); setActive(b); renumberAllBlocks();
 });
+
 document.getElementById('move-down')?.addEventListener('click', () => {
   const b = getActiveBlock(); if (!b) return;
   moveBlockDown(b); setActive(b); renumberAllBlocks();
 });
+
 document.getElementById('copy-active')?.addEventListener('click', () => {
   const b = getActiveBlock(); if (!b) return;
   const clone = deepCloneBlock(b);
@@ -401,6 +413,7 @@ document.getElementById('copy-active')?.addEventListener('click', () => {
   renumberAllBlocks();
   renumberRowsInAllBlocks();
 });
+
 document.getElementById('add-new')?.addEventListener('click', () => {
   const tmpl = document.querySelector('#positions-root .position-block');
   if (!tmpl) return;
@@ -422,6 +435,7 @@ document.getElementById('add-new')?.addEventListener('click', () => {
   updateBlockMoveButtons();
   renumberRowsInAllBlocks();
 });
+
 document.getElementById('delete-active')?.addEventListener('click', () => {
   const b = getActiveBlock(); if (!b) return;
   if (!confirm('Wirklich löschen?')) return;
