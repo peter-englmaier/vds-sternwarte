@@ -9,12 +9,14 @@ from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import MetaData
 #import jinja_partials
 from celery import Celery, Task
-import traceback
+import logging
 from webapp.config import Config
 from webapp.logging_setup import setup_logging
 from webapp.admin.utils import init_admin
 from webapp.orders import constants
 from celery.schedules import crontab
+
+log = logging.getLogger(__name__)
 
 bcrypt = Bcrypt()
 login_manager = LoginManager()
@@ -124,6 +126,5 @@ def init_users(app):
     with app.app_context():
         try:
             setup_users()
-        except:
-            print('WARN: Could not initialize users')
-            traceback.print_exc()
+        except Exception:
+            log.exception('Benutzer konnten nicht initialisiert werden')

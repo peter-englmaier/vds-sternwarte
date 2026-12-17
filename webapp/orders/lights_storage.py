@@ -15,11 +15,15 @@ Konfiguration (config.json oder Umgebungsvariablen mit Präfix FLASK_):
     LIGHTS_WEBDAV_PASSWORD  Nextcloud-App-Passwort (nur Leserechte)
     LIGHTS_CACHE_SECONDS    Gültigkeit eines Ordnerinhalts im Cache in Sekunden (Standard 3600)
     LIGHTS_CACHE_MAX_ENTRIES  Höchstzahl der Ordner im Cache (Standard 500)
-    LIGHTS_CACHE_LOG        Log-Level des Caches (Standard INFO):
-                              DEBUG  zusätzlich jeder Zugriff (Treffer bzw. neu geladen)
-                              INFO   Cache-Größe nach jedem neu geladenen Ordner und
-                                     Verdrängen wegen LIGHTS_CACHE_MAX_ENTRIES
-                              ERROR  nur fehlgeschlagene Zugriffe auf die Nextcloud
+
+Meldungen des Caches gehen an den Logger webapp.lights_cache; sein Level kommt aus
+LOG_LEVEL bzw. LOG_LEVELS (siehe webapp/logging_setup.py), z. B.
+LOG_LEVELS = {"webapp.lights_cache": "DEBUG"}:
+
+    DEBUG   zusätzlich jeder Zugriff (Treffer bzw. neu geladen)
+    INFO    Cache-Größe nach jedem neu geladenen Ordner und
+            Verdrängen wegen LIGHTS_CACHE_MAX_ENTRIES
+    ERROR   nur fehlgeschlagene Zugriffe auf die Nextcloud
 
 Der Cache liegt im Speicher des App-Prozesses. Abgelaufene Einträge werden beim
 Speichern eines neuen Eintrags entfernt; bei Überlauf fallen die ältesten heraus.
@@ -68,72 +72,8 @@ NC = '{http://nextcloud.org/ns}'
 _cache = {}
 _cache_lock = threading.Lock()
 
-_MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-           'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
-
-
-class _AccessLogFormatter(logging.Formatter):
-    """Zeitstempel wie im Zugriffsprotokoll, dann die Komponente (Name des Loggers):
-    '[08/Dec/2026 06:59:31] webapp.lights_cache: Meldung'.
-
-    Monatsnamen fest englisch, unabhängig von der Locale.
-    """
-
-    def format(self, record):
-        t = time.localtime(record.created)
-        stamp = (f'{t.tm_mday:02d}/{_MONTHS[t.tm_mon - 1]}/{t.tm_year:04d} '
-                 f'{t.tm_hour:02d}:{t.tm_min:02d}:{t.tm_sec:02d}')
-        return f'[{stamp}] {record.name}: {record.getMessage()}'
-
-
-# Erlaubte Werte für LIGHTS_CACHE_LOG
-CACHE_LOG_LEVELS = {'DEBUG': logging.DEBUG, 'INFO': logging.INFO, 'ERROR': logging.ERROR}
-DEFAULT_CACHE_LOG = 'INFO'
-
-
-def _make_cache_logger():
-    """Logger für die Cache-Meldungen: eigener Handler (stderr).
-
-    Der Logger lässt alles durch; was ausgegeben wird, entscheidet _log() anhand von
-    LIGHTS_CACHE_LOG, das wie die übrigen Parameter bei jedem Aufruf aus der Konfiguration kommt.
-    """
-    logger = logging.getLogger('webapp.lights_cache')
-    if not logger.handlers:
-        handler = logging.StreamHandler(sys.stderr)
-        handler.setFormatter(_AccessLogFormatter())
-        logger.addHandler(handler)
-    logger.setLevel(logging.DEBUG)
-    logger.propagate = False  # nicht zusätzlich im Flask-Format über den App-Logger
-    return logger
-
-
-_cache_log = _make_cache_logger()
-
-
-def cache_log_level(value):
-    """Wert von LIGHTS_CACHE_LOG (DEBUG, INFO, ERROR; leer = INFO) in ein Log-Level übersetzen.
-
-    Ein ungültiger Wert ergibt den Standard INFO und wird bei jedem Aufruf als Warnung geloggt.
-    """
-    text = str(value or DEFAULT_CACHE_LOG).strip().upper()
-    if text in CACHE_LOG_LEVELS:
-        return CACHE_LOG_LEVELS[text]
-    _cache_log.warning('LIGHTS_CACHE_LOG hat den ungültigen Wert %r '
-                       '(erlaubt: %s), verwende %s', value,
-                       ', '.join(CACHE_LOG_LEVELS), DEFAULT_CACHE_LOG)
-    return CACHE_LOG_LEVELS[DEFAULT_CACHE_LOG]
-
-
-def cache_log_enabled(level=logging.INFO):
-    """True, wenn LIGHTS_CACHE_LOG Meldungen dieses Levels zulässt (Standard INFO)."""
-    configured = current_app.config.get('LIGHTS_CACHE_LOG', DEFAULT_CACHE_LOG)
-    return level >= cache_log_level(configured)
-
-
-def _log(level, msg, *args):
-    """Meldung an den Cache-Logger, falls LIGHTS_CACHE_LOG dieses Level zulässt."""
-    if cache_log_enabled(level):
-        _cache_log.log(level, msg, *args)
+# Fester Name statt __name__, damit LOG_LEVELS-Einträge auch nach einem Umzug des Moduls gelten
+_cache_log = logging.getLogger('webapp.lights_cache')
 
 
 class LightsStorageError(Exception):
@@ -185,7 +125,7 @@ def list_folder(path=''):
     key = (scheme, url, path)
     cached = _cache.get(key)
     if cached and time.monotonic() - cached[0] < ttl:
-        _log(logging.DEBUG, 'Treffer /%s', path)
+        _cache_log.debug('Treffer /%s', path)
         return cached[1]
     try:
         if scheme == 'file':
@@ -194,13 +134,13 @@ def list_folder(path=''):
             listing = _list_webdav(
                 url, config.get('LIGHTS_WEBDAV_USER'), config.get('LIGHTS_WEBDAV_PASSWORD'), path)
     except LightsStorageError as exc:
-        _log(logging.ERROR, 'Laden von /%s fehlgeschlagen: %s', path, exc)
+        _cache_log.error('Laden von /%s fehlgeschlagen: %s', path, exc)
         raise
     evicted = _store(key, listing, ttl, max_entries)
-    _log(logging.DEBUG, 'neu geladen /%s', path)
+    _cache_log.debug('neu geladen /%s', path)
     if evicted:
-        _log(logging.INFO, 'Obergrenze von %d Einträgen erreicht, '
-             '%d ältere Einträge verdrängt', max_entries, evicted)
+        _cache_log.info('Obergrenze von %d Einträgen erreicht, '
+                        '%d ältere Einträge verdrängt', max_entries, evicted)
     log_cache_stats()  # Größe ändert sich nur hier, nicht bei Treffern
     return listing
 
@@ -241,12 +181,11 @@ def _cache_limits():
 
 
 def log_cache_stats():
-    """Größe des Caches auf INFO loggen; ohne Rechenaufwand, wenn LIGHTS_CACHE_LOG das nicht zulässt."""
-    if not cache_log_enabled(logging.INFO):
+    """Größe des Caches auf INFO loggen; ohne Rechenaufwand, wenn der Logger INFO nicht ausgibt."""
+    if not _cache_log.isEnabledFor(logging.INFO):
         return
     count, size, oldest = cache_stats()
     ttl, max_entries = _cache_limits()
-    # direkt an den Logger: LIGHTS_CACHE_LOG ist oben schon geprüft (sonst doppelte Warnung)
     _cache_log.info('%d/%d Einträge, %.1f KB, ältester Eintrag %.0f/%d s',
                     count, max_entries, size / 1024, oldest, ttl)
 

@@ -7,6 +7,8 @@ Routes::
     GET   /orders/get_telescopes/<int:observatory_id>  get_telescopes()       -> JSON
     POST  /orders/get_filtersets                       get_filtersets()       -> JSON
 """
+import logging
+
 from flask import request, jsonify, abort
 from flask_login import current_user, login_required
 
@@ -14,6 +16,8 @@ from webapp.orders import orders  # blueprint object
 from webapp.orders.orderform import telescope_query, filterset_query
 from webapp.orders.orderservices import set_user_preference_service, get_user_preference_service
 from webapp.users.utils import role_required
+
+log = logging.getLogger(__name__)
 
 
 class ValidUserPrefKey(str):
@@ -86,9 +90,8 @@ def set_user_preference():
     status, message = set_user_preference_service(current_user.id, key, value)
 
     if status == 1:
-        # Fehlerfall
-        print(f"ERROR: {message}")
-        return jsonify(success=False, error="Ein fehler ist aufgetreten; siehe logfile."), 500
+        # Fehlerfall; der Service hat den Fehler mit Referenz geloggt, message nennt sie
+        return jsonify(success=False, error=message), 500
     else:
     # Erfolg
         return jsonify(success=True)

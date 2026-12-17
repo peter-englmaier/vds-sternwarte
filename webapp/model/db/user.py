@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timezone
 from itsdangerous import BadSignature, SignatureExpired
 from itsdangerous.url_safe import URLSafeTimedSerializer as Serializer
@@ -5,6 +6,8 @@ from flask import current_app
 from flask_login import UserMixin
 from sqlalchemy.orm import Mapped, mapped_column
 from webapp import login_manager, db
+
+log = logging.getLogger(__name__)
 
 
 @login_manager.user_loader
@@ -137,7 +140,7 @@ class Group(db.Model):
         if role:
             return role in self.roles
         else:
-            print("ERROR: No such role '{}'".format(name))
+            log.error('Rolle %r existiert nicht', name)
             return False
 
     def __repr__(self):

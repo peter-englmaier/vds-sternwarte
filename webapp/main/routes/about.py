@@ -4,11 +4,15 @@ Routes::
 
     GET  /about  about()  -> about.html
 """
+import logging
+
 from flask import render_template
 
 from webapp import Config
 from webapp.main import main  # blueprint object
 from webapp.model.db import SystemParameters
+
+log = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------------------
@@ -38,7 +42,7 @@ def about():
                 repo = git.Repo(search_parent_directories=True)
                 commit = repo.head.object.hexsha[0:7]
             except Exception as e:
-                print(e)
+                log.debug('Git-Commit nicht ermittelbar: %s', e)
 
     if vds_link:
         vds_link = vds_link.value

@@ -1,3 +1,4 @@
+import logging
 import os
 import secrets
 from PIL import Image
@@ -6,6 +7,8 @@ from flask_mail import Message
 from webapp import mail, Config
 from functools import wraps
 from flask_login import current_user
+
+log = logging.getLogger(__name__)
 
 PASSWORD_REQUIREMENTS = (
     'Das Passwort muss mindestens 8 und höchstens 25 Zeichen lang sein und '
@@ -89,7 +92,7 @@ def save_picture(form_picture):
     except Image.DecompressionBombError:  # Pillow's own, higher limit
         raise too_large
     except OSError as exc:  # unreadable or damaged image, mode not storable in the format
-        current_app.logger.info("Profilbild abgelehnt: %s", exc)
+        log.info("Profilbild abgelehnt: %s", exc)
         if os.path.exists(picture_path):
             os.remove(picture_path)
         raise PictureError('Die Datei ist kein gültiges Bild (JPG oder PNG).')

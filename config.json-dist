@@ -25,8 +25,13 @@
 	"LIGHTS_WEBDAV_PASSWORD": "NEXTCLOUD_APP_PASSWORD",
 	"LIGHTS_CACHE_SECONDS": 3600,
 	"LIGHTS_CACHE_MAX_ENTRIES": 500,
-	"LIGHTS_CACHE_LOG": "INFO",
 	"LOG_LEVEL": "INFO",
-	"LOG_LEVELS": {}
+	"LOG_LEVELS": {
+		"webapp.orders": "INFO",
+		"webapp.users": "INFO",
+		"werkzeug": "INFO",
+		"wsgi": "INFO",
+		"sqlalchemy.engine": "ERROR"
+	}
 }
 

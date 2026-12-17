@@ -1,3 +1,5 @@
+import logging
+
 from flask_login import current_user
 from datetime import date, datetime, timedelta, time
 import uuid
@@ -10,6 +12,8 @@ from .constants import ORDER_STATUS_CREATED, ORDER_STATUS_WAITING, USER_ROLE_ADM
 from webapp.model.db import UserPreferences, ObservatoryReservation, Observatory
 from webapp.model.db import User
 from .orderform import telescope_query, filterset_query
+
+log = logging.getLogger(__name__)
 
 # --------------------------------------------------------------------------
 #  Umformung von dezimal Koordinaten in die Stunden / Minuten und Winkelgrad
@@ -104,7 +108,9 @@ def copy_order_service(order_id):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return 1, f'Es ist ein Fehler aufgetreten:\n{e}.\nBitte melden Sie sich beim Systemadministrator.'
+        reference = error_reference()
+        log.exception('[%s] Antrag %s konnte nicht kopiert werden', reference, order_id)
+        return 1, error_message('Der Antrag konnte nicht kopiert werden', reference)
     return 0, "Antrag \nerfolgreich\n kopiert."
 
 
@@ -123,7 +129,9 @@ def delete_order_service(order_id):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return 1, f'Es ist ein Fehler aufgetreten:\n{e}.\nBitte melden Sie sich beim Systemadministrator.'
+        reference = error_reference()
+        log.exception('[%s] Antrag %s konnte nicht gelöscht werden', reference, order_id)
+        return 1, error_message('Der Antrag konnte nicht gelöscht werden', reference)
     return 0, "Antrag \nerfolgreich\n gelöscht."
 
 # --------------------------------------------------------------------------
@@ -201,7 +209,10 @@ def set_user_preference_service(user_id, key, value):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return 1, f'Es ist ein Fehler aufgetreten:\n{e}.\nBitte melden Sie sich beim Systemadministrator.'
+        reference = error_reference()
+        log.exception('[%s] Benutzereinstellung %s von Benutzer %s konnte nicht gespeichert werden',
+                      reference, key, user_id)
+        return 1, error_message('Die Einstellung konnte nicht gespeichert werden', reference)
     return 0, None
 
 
@@ -565,6 +576,7 @@ SAVE_FAILED_MESSAGE = (
     "{what} konnte nicht gespeichert werden (Fehler-Referenz {reference}). "
     "Bitte versuche es erneut oder wende dich mit dieser Referenz an den Administrator."
 )
+ERROR_MESSAGE = "{text} (Fehler-Referenz {reference}). Bitte wende dich mit dieser Referenz an den Administrator."
 
 
 def error_reference():
@@ -583,6 +595,19 @@ def save_failed_message(what, reference):
     :return: message for ``flash()``.
     """
     return SAVE_FAILED_MESSAGE.format(what=what, reference=reference)
+
+
+def error_message(text, reference):
+    """Build a message for an unexpected error: what failed plus the error reference.
+
+    The exception text itself is never shown to the user; it goes to the log
+    together with the same reference.
+
+    :param text: what failed, e.g. ``"Der Antrag konnte nicht gelöscht werden"``.
+    :param reference: value of :func:`error_reference`, also written to the log.
+    :return: message for ``flash()`` or a JSON error.
+    """
+    return ERROR_MESSAGE.format(text=text, reference=reference)
 
 
 def reservation_error_message(exc, requested_date, reference):

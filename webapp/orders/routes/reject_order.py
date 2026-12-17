@@ -4,6 +4,8 @@ Routes::
 
     GET, POST  /approver/<int:order_id>/reject  reject_order()  -> reject_order.html or redirect
 """
+import logging
+
 from flask import render_template, url_for, flash, redirect, request
 from flask_login import current_user, login_required
 
@@ -13,7 +15,10 @@ from webapp.orders import orders  # blueprint object
 from webapp.orders.orderform import RejectOrderForm
 from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_REJECTED
 from webapp.orders.mails import send_reject_email
+from webapp.orders.orderservices import error_reference, error_message
 from webapp.users.utils import role_required
+
+log = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------------------
@@ -58,13 +63,16 @@ def reject_order(order_id):
                 send_reject_email.delay(order_id, current_user.id, order_url, form.data['info'])
                 flash(f"Antrag abgelehnt und Mail versendet", "success")
                 return redirect(url_for("main.approver"))
-            except Exception as e:
+            except Exception:
                 db.session.rollback()
+                reference = error_reference()
                 if done:
-                    flash(f"Antrag abgelehnt, aber Mail konnte nicht versendet werden. Fehler: {e}",
+                    log.exception('[%s] Antrag %s abgelehnt, Mail nicht versendet', reference, order_id)
+                    flash(error_message("Antrag abgelehnt, aber Mail konnte nicht versendet werden", reference),
                           "danger")
                 else:
-                    flash(f"Antrag kann nicht abgelehnt werden. Fehler: {e}.", "danger")
+                    log.exception('[%s] Antrag %s konnte nicht abgelehnt werden', reference, order_id)
+                    flash(error_message("Antrag kann nicht abgelehnt werden", reference), "danger")
 
         elif form.data['cancel']:
             return redirect(url_for("main.approver"))
