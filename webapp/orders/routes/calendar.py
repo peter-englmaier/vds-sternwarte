@@ -10,6 +10,7 @@ from flask import render_template, request
 from flask_login import login_required
 
 from webapp.orders import orders  # blueprint object
+from webapp.model.db import Observatory
 from webapp.orders.orderservices import calendar_service
 from webapp.users.utils import role_required
 
@@ -43,6 +44,9 @@ def show_calendar():
       Invalid values are ignored.
     * ``year``, ``month``: month to show, default is the month of ``selected``
       or else the current month.
+    * ``observatory_id``: only show reservations of this observatory. Without
+      it, the first observatory by name is shown; ``0`` or an invalid value
+      shows the reservations of all observatories.
     * ``picker``: show the calendar as date picker.
     * ``target_id``, ``display_id``: ids of the input and display elements the
       date picker fills.
@@ -58,9 +62,14 @@ def show_calendar():
     picker = request.args.get("picker", default=False, type=bool)
     target_id = request.args.get("target_id", default="request_date", type=ValidHTMLId)
     display_id = request.args.get("display_id", default="selected_date_display", type=ValidHTMLId)
+    observatories = Observatory.query.order_by(Observatory.name).all()
+    default_observatory_id = observatories[0].id if observatories else 0
+    observatory_id = request.args.get("observatory_id", default=default_observatory_id, type=int) or 0
+    if observatory_id not in {o.id for o in observatories}:
+        observatory_id = 0  # 0: all observatories
     (cal, planned_days, approved_days,
      new_moon_days, phase1_moon_days, phase2_moon_days, phase3_moon_days,
-     full_moon_days, phase5_moon_days, phase6_moon_days, phase7_moon_days) = calendar_service(year, month)
+     full_moon_days, phase5_moon_days, phase6_moon_days, phase7_moon_days) = calendar_service(year, month, observatory_id or None)
     today = date.today()
 
     template = "_calendar.html" if request.headers.get("HX-Request") else "calendar.html"
@@ -88,5 +97,7 @@ def show_calendar():
         picker=picker,
         target_id=target_id,
         display_id=display_id,
-        month_name=month_name
+        month_name=month_name,
+        observatories=observatories,
+        observatory_id=observatory_id,
     )

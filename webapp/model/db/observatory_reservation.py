@@ -27,8 +27,12 @@ class ObservatoryReservation(db.Model):
     reservation_time = timedelta(minutes=1440) # how long a single reservation lasts without refresh
 
     __tablename__ = 'observatory_reservation'
+    # each night can be reserved once per observatory, see issue #244
+    __table_args__ = (
+        db.UniqueConstraint('observatory_id', 'date', name='uq_observatory_reservation_observatory_id_date'),
+    )
     id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
-    date: Mapped[datetime] = mapped_column(db.DateTime, nullable=False, unique=True)
+    date: Mapped[datetime] = mapped_column(db.DateTime, nullable=False)
     observatory_id: Mapped[int] = mapped_column(db.Integer, db.ForeignKey('observatory.id'), nullable=False)
     observation_request_id: Mapped[int] = mapped_column(db.Integer, db.ForeignKey('observation_request.id'), nullable=False)
     reservation_max: Mapped[datetime] = mapped_column(db.DateTime)
