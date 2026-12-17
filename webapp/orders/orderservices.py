@@ -285,11 +285,23 @@ def moon_phases(year, month):
 # vorgegebenen Monat darstellt.
 # ------------------------------------------------------------------------------------------------------
 
-def calendar_service(year, month):
-    reservations = ObservatoryReservation.query.filter(
+def calendar_service(year, month, observatory_id=None):
+    """Collect the reserved days and moon phases of one month.
+
+    :param year: year of the month to show.
+    :param month: month to show, 1-12.
+    :param observatory_id: only count reservations of this observatory;
+        ``None`` counts the reservations of all observatories.
+    :return: tuple of the month calendar, planned and approved days and the
+        days of the eight moon phases.
+    """
+    query = ObservatoryReservation.query.filter(
         db.extract('year', ObservatoryReservation.date) == year,
         db.extract('month', ObservatoryReservation.date) == month,
-    ).all()
+    )
+    if observatory_id is not None:
+        query = query.filter(ObservatoryReservation.observatory_id == observatory_id)
+    reservations = query.all()
     approved_days = set()
     planned_days = set()
     # gebuchte Tage
@@ -601,10 +613,10 @@ def reservation_error_message(exc, requested_date, reference):
 def prepare_reservation_service(order_head):
     """Create or update the reservation of an order for its requested date.
 
-    Each date can be reserved only once (``observatory_reservation.date`` is
-    unique). A reservation of another order for the same date blocks it as
-    long as it is valid; an expired one is deleted, because the calendar
-    already shows its date as free.
+    Each date can be reserved only once per observatory (unique constraint on
+    ``observatory_id`` and ``date``). A reservation of another order for the
+    same date and observatory blocks it as long as it is valid; an expired one
+    is deleted, because the calendar already shows its date as free.
 
     Adds the reservation to the session but does not commit.
 
@@ -624,13 +636,14 @@ def prepare_reservation_service(order_head):
     day = reservation_date.date() if isinstance(reservation_date, datetime) else reservation_date
     other = ObservatoryReservation.query.filter(
         ObservatoryReservation.date == datetime.combine(day, time.min),
+        ObservatoryReservation.observatory_id == observatory.id,
         ObservatoryReservation.observation_request_id != order_head.id,
     ).first()
     if other is not None:
         if not other.is_expired():
             return None, DATE_TAKEN_MESSAGE.format(date=day.strftime('%d.%m.%Y'))
         db.session.delete(other)
-        db.session.flush()  # free the unique date before the new row is written
+        db.session.flush()  # free the date before the new row is written
 
     reservation = ObservatoryReservation.query.filter_by(observation_request_id=order_head.id).first()
     if reservation is None:

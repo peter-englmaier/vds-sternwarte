@@ -22,12 +22,22 @@ def resolve_date(value):
     return (date.today() + timedelta(days=days)).isoformat()
 
 
+def observatory_for(row):
+    """Return the observatory named in the optional column 'observatory', else the first one."""
+    name = row.get('observatory', '') if 'observatory' in row.headings else ''
+    obs = Observatory.query.filter_by(name=name).first() if name else Observatory.query.first()
+    assert obs is not None, f'Observatory "{name}" not found — add a "Given the following observatories exist:" step first'
+    return obs
+
+
 @given(u'the following observatories exist:')
 def create_observatories_from_table(context):
     for row in context.table:
-        site = Site(name=row['site'], longitude=0.0, lattitude=0.0)
-        db.session.add(site)
-        db.session.flush()  # assign site.id before referencing it
+        site = Site.query.filter_by(name=row['site']).first()
+        if site is None:
+            site = Site(name=row['site'], longitude=0.0, lattitude=0.0)
+            db.session.add(site)
+            db.session.flush()  # assign site.id before referencing it
         observatory = Observatory(name=row['name'], site_id=site.id)
         db.session.add(observatory)
     db.session.commit()
@@ -47,9 +57,8 @@ def login_as(context, email, password):
 @when(u'I create the following Antraege:')
 def create_antraege_from_table(context):
     import re
-    obs = Observatory.query.first()
-    assert obs is not None, 'No observatory found — add a "Given the following observatories exist:" step first'
     for row in context.table:
+        obs = observatory_for(row)
         response = context.client.post('/actionhandler', data={
             'action': 'save_order',
             'head-request_date': resolve_date(row['date']),
@@ -123,6 +132,22 @@ def observatory_reservation_contains(context):
         ).first()
         assert reservation is not None, \
             f'No reservation found for date {expected_date} in observatory_reservation table'
+
+
+@then(u'the observatory_reservation table has these reservations per observatory:')
+def observatory_reservation_count(context):
+    """Compare the number of reservations of each observatory on a date."""
+    from webapp.model.db import ObservatoryReservation
+    from datetime import date
+    for row in context.table:
+        obs = observatory_for(row)
+        expected_date = date.fromisoformat(resolve_date(row['date']))
+        count = ObservatoryReservation.query.filter(
+            ObservatoryReservation.observatory_id == obs.id,
+            db.cast(ObservatoryReservation.date, db.String).like(f'{expected_date}%'),
+        ).count()
+        assert count == int(row['count']), \
+            f'{obs.name}, {expected_date}: expected {row["count"]} reservation(s), found {count}'
 
 
 @when(u'I open the form for a new Antrag')

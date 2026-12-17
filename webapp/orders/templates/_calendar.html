@@ -1,4 +1,18 @@
 <h2>{{month_name[month-1]}} {{year}}</h2>
+{# Sternwarte wählen: nur im Belegungskalender; im Date-Picker gilt die Auswahl im Antrag #}
+{% if not picker and observatories|length > 1 %}
+<select id="observatory_select" name="observatory_id" class="form-select w-auto mb-2"
+        aria-label="Observatorium"
+        hx-get="{{ url_for('orders.show_calendar', year=year, month=month) }}"
+        hx-target="#calendar-container-modal .modal-body"
+        hx-swap="innerHTML"
+        hx-trigger="change">
+  {% for observatory in observatories %}
+  <option value="{{ observatory.id }}" {% if observatory.id == observatory_id %}selected{% endif %}>{{ observatory.name }}</option>
+  {% endfor %}
+  <option value="0" {% if observatory_id == 0 %}selected{% endif %}>Alle Observatorien</option>
+</select>
+{% endif %}
 <div id="calendar-container">
 
 <table class="table calendar-table">

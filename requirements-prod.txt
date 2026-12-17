@@ -21,6 +21,7 @@ psycopg2==2.9.11
 psycopg2-binary==2.9.11
 pillow==13.0.0
 redis==7.2.1
+SQLAlchemy==2.0.59
 sqlalchemy_schemadisplay==2.0
 tzlocal==5.3.1
 waitress==3.0.2

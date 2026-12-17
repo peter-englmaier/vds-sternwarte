@@ -33,6 +33,12 @@
             if (input && input.value) {
                 event.detail.parameters["selected"] = input.value;
             }
+            // Reservations are per observatory: show the calendar of the chosen one,
+            // or of all observatories ("0") while none is chosen.
+            var observatory = document.getElementById("observatory_select");
+            if (observatory) {
+                event.detail.parameters["observatory_id"] = observatory.value || "0";
+            }
         });
     </script>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='main.css') }}">

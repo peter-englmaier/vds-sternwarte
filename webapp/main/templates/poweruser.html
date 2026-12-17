@@ -169,6 +169,7 @@
             <th>Aktion</th>            
             <th>Datum</th>
             <th>Antragsteller</th>
+            <th>Observatorium</th>
             <th>Rückmeldung ändern</th>
             <th>Anmerkungen</th>
         </tr>
@@ -185,6 +186,7 @@
             </td>            
             <td>{{ order.request_date.strftime('%d.%m.%Y') }}</td>
             <td>{{ order.name }}</td>
+            <td>{{ order.observatory_name }}</td>
             <td>
     <div class="mt-2">
         <input type="hidden"
@@ -266,6 +268,7 @@
             <th>Aktion</th>            
             <th>Datum</th>
             <th>Antragsteller</th>
+            <th>Observatorium</th>
             <th>Zugewiesener Poweruser</th>
             <th>Anmerkungen</th>
         </tr>
@@ -282,6 +285,7 @@
             </td>            
             <td>{{ order.request_date.strftime('%d.%m.%Y') }}</td>
             <td>{{ order.name }}</td>
+            <td>{{ order.observatory_name }}</td>
             <td>{{ order.poweruser_name or '-' }}</td>
             <td>{{ order.remark }}</td>
         </tr>
