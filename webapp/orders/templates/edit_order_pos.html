@@ -28,14 +28,6 @@
       Antragssteller: {{ current_user.firstname }} {{ current_user.surname }} ({{ current_user.name }})
       {% if not is_new %}Status: {{ form.head.status_label.data }}{% endif %}
     </span>
-
-    {# Expertenmodus (aktuell deaktiviert)
-    <div class="form-check p-2 bg-danger rounded d-flex align-items-center ms-3">
-      <input class="form-check-input expert-big me-2" type="checkbox" id="expert_switch"
-             {% if expert_mode in [True, "True", "true", 1, "1"] %} checked {% endif %}>
-      <label class="form-check-label fw-bold" for="expert_switch">erweiterter Modus</label>
-    </div>
-    #}
   </div>
 
   <!-- Kopfbereich -->
@@ -43,7 +35,6 @@
     <thead>
       <tr>
         <th>Datum</th>
-   <!-- <th>Antragsteller</th> -->
         <th>Observatorium</th>
       </tr>
     </thead>
@@ -69,7 +60,6 @@
             Kalender
           </button>
         </td>
-        <!-- <td>{{ form.head.requester_name() }}</td> -->
         <td>{{ form.head.observatory_name(id="observatory_select", data_telescopes_url=url_for('orders.get_telescopes', observatory_id=0)) }}</td>
       </tr>
     </tbody>
@@ -113,12 +103,6 @@
   <button type="submit" class="btn btn-secondary" name="action" value="save_order"
           onclick="return requireDate();">Speichern</button>
 
-  {#
-  <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#checkPopup">
-    Überprüfen
-  </button>
-  #}
-
   {% if not is_new %}
   <button id="coord-btn" type="submit" class="btn btn-danger" name="action" value="resolve_coordinates">
     Objekt Koordinaten ergänzen
@@ -133,24 +117,6 @@
   {% endif %}
 
 </form>
-
-{#
-<!-- Modal  -->
-<div class="modal fade" id="checkPopup" tabindex="-1" aria-labelledby="checkPopupLabel" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="checkPopupLabel">Prüfergebnis</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
-      </div>
-      <div class="modal-body">Alles OK</div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Schließen</button>
-      </div>
-    </div>
-  </div>
-</div>
-#}
 
 <!-- Kalender-Modal -->
 <div class="modal fade" id="calendar-container-modal" tabindex="-1" aria-labelledby="calendarModalLabel" aria-hidden="true">
@@ -211,6 +177,7 @@ function requireDate() {
   if (dateHint) dateHint.classList.toggle('d-none', !missing);
   return !missing;
 }
+
 // Hinweis ausblenden, sobald im Kalender ein Datum gewählt wurde
 document.getElementById('calendar-container-modal')?.addEventListener('hidden.bs.modal', () => {
   const dateInput = document.getElementById('{{ form.head.request_date.id }}');
