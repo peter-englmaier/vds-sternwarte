@@ -1,9 +1,11 @@
 import sys
-if len(sys.argv) != 2:
+# Name der Migration ist Pflicht; weitere Argumente (z. B. --write) wertet die Migration selbst aus
+if len(sys.argv) < 2:
     print("""
         Usage:
-            python -m datamigrations <migration>
+            python -m datamigrations <migration> [Optionen der Migration]
         Example:
             python -m datamigrations add_observatory_reservations
+            python -m datamigrations import_openngc --write
         """)
     exit(1)
