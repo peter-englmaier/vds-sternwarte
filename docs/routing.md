@@ -328,6 +328,24 @@ Neuladen der Seite das Formular nicht ein zweites Mal ab.
 Umgekehrt findet `grep -rn "orders.show_calendar" webapp/` alle Stellen, die auf eine Route
 verlinken.
 
+### Dungeon Map: aktuelle Zuordnung URL → Route → Template
+
+Den aktuellen Stand der Zuordnung zeigt die [Dungeon Map](dungeon-map.md). Sie listet für jede
+URL die HTTP-Methoden, das Route-Modul, den Endpunkt und die gerenderten Templates, jeweils mit
+Link auf die Datei.
+
+Die Dungeon Map wird automatisch erzeugt, nicht von Hand gepflegt. Das Skript
+[dungeon_keeper.py](dungeon_keeper.py) startet die App über `create_app()`, liest alle Routes
+aus `app.url_map` und sucht im Quelltext jeder View-Funktion die `render_template(...)`-Aufrufe:
+
+```bash
+python docs/dungeon_keeper.py > docs/dungeon-map.md
+```
+
+Nach jeder Änderung an Routes oder Templates die Map neu erzeugen und mit committen. Weicht sie
+von der Struktur ab, die diese Regeln verlangen, zeigt sie das sofort.
+** TODO: ** Github Action einrichten. Darüber lässt sich bei jedem akzeptieren PR die Dungeon Map automatisch erzeugen.
+
 ## Erweiterungen implementieren
 
 ### Neue Seite im Blueprint `orders`
@@ -417,6 +435,21 @@ Für einen neuen, eigenständigen Bereich, z. B. `reports`:
 
 - **Ein Modul pro Seite bzw. Template.** Aktionen ohne eigene Seite kommen in das Modul der
   Seite, von der sie aufgerufen werden, oder werden nach Rolle gebündelt (wie `approval.py`).
+- **Routes und ihre Templates gehören zum selben Blueprint.** Ein Template liegt immer im
+  `templates/`-Ordner des Blueprints, dessen Routes es rendern. 
+- **Route-Modul und Template heißen möglichst gleich**, z. B. `reject_order.py` →
+  `reject_order.html`. Dann findet man zu jeder Seite sofort den Code und umgekehrt.
+- **Keine fast gleichen Templates doppelt anlegen.** Unterscheiden sich zwei Seiten nur in
+  Details, ein gemeinsames Template mit Parametern (Jinja-Variablen, `{% if %}`, Makros oder
+  `{% include %}`) verwenden statt einer Kopie.
+- **Query-Parameter immer prüfen.** `request.args.get()` nie ohne Default-Wert und `type`
+  aufrufen:
+  ```python
+  year = request.args.get("year", default=datetime.now().year, type=int)
+  ```
+  Ungültige Werte führen dann zum Default statt zu einer Exception. Brauchen Werte mehr als eine
+  Typprüfung (Wertebereich, erlaubte Werte), dafür eine eigene Klasse `Valid…` definieren, z. B.
+  `ValidMonth`, und sie in allen betroffenen Routes verwenden.
 - **Kein Modul darf so heißen wie der Blueprint** (z. B. `orders.py` in `orders/routes/`,
   `main.py` in `main/routes/`).
   Es würde das Blueprint-Objekt im Paket überdecken, und `register_blueprint()` schlägt fehl.
@@ -442,5 +475,8 @@ Für einen neuen, eigenständigen Bereich, z. B. `reports`:
   (`@shared_task`) schreiben, z. B. in `mails.py`, und mit `.delay(...)` aufrufen. Nur IDs
   übergeben, keine Datenbankobjekte. Einen bestehenden Task nach dem Verschieben mit
   `@shared_task(name="<alter Name>")` unter seinem alten Namen behalten.
-- **Dokumentieren:** Header-Tabelle im Modul aktualisieren und der Funktion einen
-  Sphinx-Docstring geben (`:param:`, `:return:`, `:raises:`).
+- **Dokumentieren:** Header-Tabelle im Modul aktualisieren und jeder Funktion einen Docstring
+  geben. Es soll einheitliche das Docstring-Format im [NumPy-Stil](https://numpydoc.readthedocs.io/en/latest/format.html) verwendet werden. Der Stil definiert eigene
+  Abschnitten für (`Parameters`, `Returns`, `Raises`) und ist daher gut lesbar.
+
+** TODO: ** Docstring-Format vereinheitlichen. Sphinx-Stil durch Numppy-Stil ersetzen.
