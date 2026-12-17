@@ -1,4 +1,5 @@
 """Celery tasks for the notification mails about orders"""
+import logging
 from smtplib import SMTPAuthenticationError
 
 from celery import shared_task
@@ -7,6 +8,8 @@ from flask import render_template
 
 from webapp import mail, Config
 from webapp.model.db import User, ObservationRequest, Observatory
+
+log = logging.getLogger(__name__)
 
 # The tasks used to live in webapp/orders/routes.py. Their celery names are kept,
 # so that tasks still queued during a deployment are found by the new worker.
@@ -46,7 +49,7 @@ def send_email(template, recipients, subject, **tplvars):
         mail.send(msg)
     except SMTPAuthenticationError as exc:
         if exc.smtp_code == 454:
-            print(exc)
+            log.info('Mailversand vorübergehend abgelehnt (SMTP 454), neuer Versuch: %s', exc)
             raise self.retry(exc=exc)
         else:
             raise exc

@@ -9,6 +9,8 @@ Routes::
     POST  /approver/<int:order_id>/approve     approve_order()                   -> redirect to approver page
     GET   /approver/assign_poweruser_form      approver_assign_poweruser_form()  -> HTML fragment (HTMX)
 """
+import logging
+
 from flask import url_for, flash, redirect, request, abort
 from markupsafe import escape
 from flask_login import current_user, login_required
@@ -21,7 +23,10 @@ from webapp.orders.constants import (
     ORDER_STATUS_WAITING, ORDER_STATUS_PU_REJECTED,
 )
 from webapp.orders.mails import send_approve_email, send_accept_email, send_putime_email
+from webapp.orders.orderservices import error_reference, error_message
 from webapp.users.utils import role_required
+
+log = logging.getLogger(__name__)
 
 # Stati, in denen der Approver einen Poweruser (neu) zuweisen darf
 ASSIGNABLE_STATUSES = (
@@ -107,9 +112,9 @@ def approver_assign_poweruser():
         order.status = ORDER_STATUS_PU_ASSIGNED
         db.session.add(order)
         db.session.commit()
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        print(f"Es ist ein Fehler aufgetreten: {e}.")
+        log.exception('Antrag %s: Poweruser %s konnte nicht zugewiesen werden', order_id, poweruser_user_id)
 
     reservation = ObservatoryReservation.query.filter_by(observation_request_id=order_id).first();
     if reservation:
@@ -117,8 +122,8 @@ def approver_assign_poweruser():
             reservation.confirm()
             db.session.add(reservation)
             db.session.commit()
-        except Exception as e:
-            print(f"Es ist ein Fehler aufgetreten: {e}.")
+        except Exception:
+            log.exception('Antrag %s: Reservierung konnte nicht bestätigt werden', order_id)
             db.session.rollback()
 
     pu_name = pu_user.display_name()
@@ -185,13 +190,16 @@ def approve_order(order_id):
         else:
             send_accept_email.delay(order_id, current_user.id, order_url)
         flash(f"Antrag angenommen und Mail versendet", "success")
-    except Exception as e:
+    except Exception:
         db.session.rollback()
+        reference = error_reference()
         if done:
-            flash(f"Antrag angenommen, aber Mail konnte nicht versendet werden. Fehler: {e}",
+            log.exception('[%s] Antrag %s angenommen, Mail nicht versendet', reference, order_id)
+            flash(error_message("Antrag angenommen, aber Mail konnte nicht versendet werden", reference),
                   "danger")
         else:
-            flash(f"Antrag kann nicht angenommen werden. Fehler: {e}.", "danger")
+            log.exception('[%s] Antrag %s konnte nicht angenommen werden', reference, order_id)
+            flash(error_message("Antrag kann nicht angenommen werden", reference), "danger")
 
     return redirect(url_for("main.approver"))
 

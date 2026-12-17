@@ -1,3 +1,5 @@
+import logging
+
 from flask import render_template, url_for, flash, redirect, request, current_app
 from flask_login import login_user, current_user, logout_user, login_required
 from urllib.parse import urlparse
@@ -13,6 +15,9 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from sqlalchemy import func
 from webapp.orders.constants import USER_ROLE_GUEST
 from webapp.orders.mails import send_welcome_email
+from webapp.orders.orderservices import error_reference
+
+log = logging.getLogger(__name__)
 
 @users.route("/register", methods=["GET", "POST"])
 def register():
@@ -45,9 +50,12 @@ def register():
 
         try:
             db.session.commit()
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            flash(f"Es ist ein Fehler aufgetreten: {e}. Bitte melden Sie sich beim Systemadministrator.", "error")
+            reference = error_reference()
+            log.exception('[%s] Registrierung von %r fehlgeschlagen', reference, form.username.data)
+            flash(f"Die Registrierung ist fehlgeschlagen (Fehler-Referenz {reference}). "
+                  "Bitte melden Sie sich mit dieser Referenz beim Systemadministrator.", "error")
             return render_template("register.html", title="Register", form=form)
 
         user = User.query.filter_by(name=user.name).first()

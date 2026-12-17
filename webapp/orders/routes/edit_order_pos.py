@@ -4,7 +4,9 @@ Routes::
 
     GET, POST  /orders/<int:order_id>/edit  edit_order_pos()  -> edit_order_pos.html or redirect
 """
-from flask import render_template, url_for, flash, redirect, request, abort, current_app
+import logging
+
+from flask import render_template, url_for, flash, redirect, request, abort
 from flask_login import current_user, login_required
 
 from webapp import db
@@ -35,6 +37,8 @@ from webapp.orders.orderservices import (
     future_date_error,
 )
 from webapp.users.utils import role_required
+
+log = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------------------
@@ -172,7 +176,7 @@ def edit_order_pos(order_id):
         except Exception as exc:
             db.session.rollback()
             reference = error_reference()
-            current_app.logger.exception(
+            log.exception(
                 "[%s] Reservierung für Antrag %s konnte nicht gespeichert werden", reference, order_id)
             flash(reservation_error_message(exc, requested_date, reference), "danger")
             return redirect(url_for("orders.edit_order_pos", order_id=order_id))
@@ -188,7 +192,7 @@ def edit_order_pos(order_id):
         except Exception:
             db.session.rollback()
             reference = error_reference()
-            current_app.logger.exception("[%s] Antrag %s konnte nicht gespeichert werden", reference, order_id)
+            log.exception("[%s] Antrag %s konnte nicht gespeichert werden", reference, order_id)
             flash(save_failed_message("Der Antrag", reference), "danger")
             return redirect(url_for("orders.edit_order_pos", order_id=order_id))
 

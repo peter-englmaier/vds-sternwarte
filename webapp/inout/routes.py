@@ -1,4 +1,5 @@
 import json
+import logging
 from flask import Response, request, flash, redirect, url_for
 from flask_login import login_required
 from sqlalchemy import select
@@ -7,6 +8,8 @@ from webapp import db
 from webapp.model.db import User, UserPreferences, Group, Role, Post, Site, Observatory, Telescope, Filterset, Poweruser, ObservationRequest, ObservationRequestPosition, ObservationHistory, SystemParameters, SystemParametersHistory, MotivationTypes, ObjectTypes, ObservationRequestLog, CatalogueMeta, Catalogue, user_group, role_group
 from datetime import datetime, date, time
 from webapp.users.utils import role_required
+
+log = logging.getLogger(__name__)
 
 @bp.route('/inout/export', methods=['POST'])
 @login_required
@@ -76,7 +79,7 @@ def import_data():
 
         for table_name in ordered_tables:
             if table_name in data and table_name in models:
-                print(f'Importing {table_name}')
+                log.info('Importiere Tabelle %s', table_name)
                 model = models[table_name]
                 for record in data[table_name]:
                     # Convert string dates back to datetime objects
@@ -118,9 +121,9 @@ def import_data():
                             instance = model(**filtered_record)
                             db.session.add(instance)
                     else:
-                        print(f'primary key {pk_name} is None - skipping')
+                        log.debug('Tabelle %s: Primärschlüssel %s ist leer, Datensatz übersprungen', table_name, pk_name)
             else:
-                print(f'Skipping {table_name} (unknown table)')
+                log.info('Tabelle %s übersprungen (unbekannte Tabelle)', table_name)
 
         
         db.session.commit()

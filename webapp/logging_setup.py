@@ -16,6 +16,30 @@ Konfiguration (config.json oder Umgebung mit Präfix FLASK_):
                 {"webapp.orders": "DEBUG", "sqlalchemy.engine": "INFO", "werkzeug": "ERROR"}
                 In der Umgebung als JSON: FLASK_LOG_LEVELS='{"webapp.orders": "DEBUG"}'
 
+Nützliche Logger für LOG_LEVELS (die Werte in config.json-dist entsprechen dem Standardverhalten):
+
+    Logger               Standard  Wofür, und was ein anderer Wert bewirkt
+    webapp.orders        INFO      Alle Antragsmodule; DEBUG für Details zu diesem Bereich
+    webapp.users         INFO      Benutzerverwaltung (Admin-Einrichtung, Profilbilder);
+                                   DEBUG für Details zu diesem Bereich
+    werkzeug             INFO      Entwicklungsserver mit Zugriffszeilen; ERROR blendet sie aus
+    wsgi                 INFO      Zugriffsprotokoll in der Produktion (waitress); ERROR blendet es aus                     ERROR blendet es aus
+    sqlalchemy.engine    ERROR     Datenbank-Engine; INFO zeigt jede SQL-Abfrage (SQLAlchemy ist
+                                   von sich aus still, ERROR ändert daran nichts)
+
+Logger-Namen finden:
+
+    - In der Ausgabe: der Name steht in der dritten Klammer, z. B. [webapp.orders.mails].
+      Um alle Logger zu sehen, die etwas melden, vorübergehend LOG_LEVEL auf DEBUG setzen.
+    - Module der Webapp: der Name ist der Modulpfad mit Punkten statt Schrägstrichen, z. B.
+      webapp/orders/routes/api.py -> webapp.orders.routes.api. Ein kürzerer Name gilt für alle
+      Module darunter: webapp.orders.routes für alle Antragsrouten, webapp für die ganze App.
+    - Feste Namen im Code: nach getLogger(' suchen, z. B. webapp.lights_cache, app, prod.
+    - Bibliotheken: der Name steht in ihrer Ausgabe oder Dokumentation (werkzeug, wsgi,
+      waitress, sqlalchemy.engine, celery, alembic ...).
+    - Alle bisher angelegten Logger in der Flask-Shell (flask --app app shell):
+          import logging; sorted(logging.root.manager.loggerDict)
+
 Log-Level:
 
     DEBUG   Details für die Entwicklung, z. B. Cache-Treffer, übersprungene Datensätze.
@@ -31,6 +55,7 @@ beginnen dann mit "webapp." und lassen sich über LOG_LEVELS einzeln steuern. Me
 Platzhaltern schreiben (log.info("Antrag %s", id)), keine Passwörter oder Tokens loggen.
 """
 import logging
+import re
 import sys
 import time
 
@@ -52,8 +77,9 @@ class AccessLogFormatter(logging.Formatter):
     """Format '[17/Dec/2026 10:12:03] [INFO]     [logger] Meldung', Zeitstempel wie im Zugriffsprotokoll.
 
     Das Level in Klammern wird auf _LEVEL_WIDTH aufgefüllt, auch für WARNING und CRITICAL aus
-    Bibliotheken. Monatsnamen fest englisch, unabhängig von der Locale. Tracebacks hängt
-    logging.Formatter an.
+    Bibliotheken. Mehrzeilige Meldungen bekommen den Präfix vor jeder Zeile (z. B. Werkzeugs
+    Startmeldung mit ' * Running on ...'). Monatsnamen fest englisch, unabhängig von der Locale.
+    Tracebacks hängt logging.Formatter unverändert darunter an.
     """
 
     def __init__(self):
@@ -62,6 +88,16 @@ class AccessLogFormatter(logging.Formatter):
     def format(self, record):
         record.level_tag = f'[{record.levelname}]'.ljust(_LEVEL_WIDTH)
         return super().format(record)
+
+    def formatMessage(self, record):
+        """Präfix (Zeit, Level, Logger) einmal bilden und vor jede Zeile der Meldung setzen."""
+        message = record.message
+        try:
+            record.message = ''
+            prefix = super().formatMessage(record)
+        finally:
+            record.message = message
+        return '\n'.join(prefix + line for line in message.splitlines() or [''])
 
     def formatTime(self, record, datefmt=None):
         t = time.localtime(record.created)
@@ -81,6 +117,28 @@ def parse_level(value, setting):
     return None
 
 
+class _WerkzeugTimestampFilter(logging.Filter):
+    """Den eigenen Zeitstempel aus Werkzeugs Zugriffszeilen entfernen; die Zeit steht schon im Präfix.
+
+    '127.0.0.1 - - [17/Dec/2026 11:05:21] "GET / HTTP/1.1" 200 -' wird zu
+    '127.0.0.1 - - "GET / HTTP/1.1" 200 -'. Andere Meldungen bleiben unverändert.
+    """
+
+    _TIMESTAMP = re.compile(r' - - \[[^\]]*\] ')
+
+    def filter(self, record):
+        if isinstance(record.msg, str):
+            record.msg = self._TIMESTAMP.sub(' - - ', record.msg, count=1)
+        return True
+
+
+def _install_werkzeug_filter():
+    """Den Zeitstempel-Filter einmalig am Logger werkzeug anbringen (create_app() läuft mehrfach)."""
+    werkzeug_log = logging.getLogger('werkzeug')
+    if not any(isinstance(f, _WerkzeugTimestampFilter) for f in werkzeug_log.filters):
+        werkzeug_log.addFilter(_WerkzeugTimestampFilter())
+
+
 def _install_handler(root):
     """Den gemeinsamen stdout-Handler einmalig am Root-Logger anbringen (create_app() läuft mehrfach)."""
     if any(getattr(handler, '_webapp_handler', False) for handler in root.handlers):
@@ -95,16 +153,19 @@ def setup_logging(app):
     """Logging für die App einrichten: ein Handler nach stdout, Level aus LOG_LEVEL und LOG_LEVELS."""
     root = logging.getLogger()
     _install_handler(root)
+    _install_werkzeug_filter()
 
     # Flasks eigenen Handler entfernen (sonst doppelte Ausgabe) und das Level, das Flask im
     # Debug-Modus setzt, zurücknehmen: es gilt LOG_LEVEL, außer LOG_LEVELS sagt etwas anderes.
     app.logger.removeHandler(default_handler)
     app.logger.setLevel(logging.NOTSET)
 
-    level = parse_level(app.config.get('LOG_LEVEL') or DEFAULT_LEVEL, 'LOG_LEVEL')
+    configured_level = app.config.get('LOG_LEVEL')
+    level = parse_level(configured_level, 'LOG_LEVEL') if configured_level else None
     root.setLevel(level if level is not None else getattr(logging, DEFAULT_LEVEL))
 
-    overrides = app.config.get('LOG_LEVELS') or {}
+    configured_overrides = app.config.get('LOG_LEVELS')
+    overrides = configured_overrides or {}
     if not isinstance(overrides, dict):
         log.error('LOG_LEVELS muss ein Objekt {"Logger": "Level"} sein, ist aber %r', overrides)
         overrides = {}
@@ -112,3 +173,9 @@ def setup_logging(app):
         component_level = parse_level(value, f'LOG_LEVELS[{name!r}]')
         if component_level is not None:
             logging.getLogger(name).setLevel(component_level)
+
+    # erst jetzt, damit die Meldungen schon mit den eingestellten Levels ausgegeben werden
+    if not configured_level:
+        log.info('LOG_LEVEL ist nicht konfiguriert, verwende %s', DEFAULT_LEVEL)
+    if configured_overrides is None:
+        log.info('LOG_LEVELS ist nicht konfiguriert, alle Logger verwenden LOG_LEVEL')

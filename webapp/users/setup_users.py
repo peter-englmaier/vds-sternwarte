@@ -1,8 +1,12 @@
+import logging
+
 from flask import current_app
 from sqlalchemy.exc import OperationalError
 from webapp import db, bcrypt
 from webapp.model.db import User, Group, Role
 from webapp.orders.constants import *
+
+log = logging.getLogger(__name__)
 
 """
 Setup_users: Create a minimal set of users, groups, and roles, if database is empty.
@@ -40,9 +44,7 @@ def setup_users():
                     db.session.commit()
 
             if app.config.get('ALLOW_WEAK_PASSWORDS', False):
-                print("WARNING: ------------------------------------------------")
-                print("WARNING: \033[91mweak passwords are allowed by configuration\033[0m")
-                print("WARNING: ------------------------------------------------")
+                log.info('Schwache Passwörter sind per Konfiguration erlaubt (ALLOW_WEAK_PASSWORDS)')
 
             # setup admin user, if name and password are set
             # always reset password to configured password; password must be complex enough
@@ -60,15 +62,15 @@ def setup_users():
                     admin_user.email = app.config['ADMIN_EMAIL']
                     db.session.commit()
                 else:
-                    print(f"INFO: Create new admin user {app.config['ADMIN_USER']}")
+                    log.info('Lege Admin-Benutzer %s an', app.config['ADMIN_USER'])
                     admin_user = User(name=app.config['ADMIN_USER'], email=app.config['ADMIN_EMAIL'], password=hashed_password)
                     db.session.add(admin_user)
                     db.session.commit()
             else:
-                print("WARNING: password is not complex enough, cannot set up admin user.")
-                print("         Requirements: at least 9 characters, must contain uppercase/lowercase/digit.")
+                log.error('ADMIN_PASSWORD ist nicht komplex genug, Admin-Benutzer nicht eingerichtet '
+                          '(mindestens 9 Zeichen, Groß- und Kleinbuchstaben und Ziffer)')
             if not admin_user:
-                print("WARNING: NO ADMIN USER DEFINED")
+                log.error('Kein Admin-Benutzer vorhanden')
 
 
             # assign admin_group to admin user
@@ -79,5 +81,5 @@ def setup_users():
                     db.session.add(admin_user)
                     db.session.commit()
 
-    except OperationalError:
-        print("WARNING: Database not initialized")
+    except OperationalError as exc:
+        log.error('Benutzer nicht eingerichtet, Datenbank nicht initialisiert? (%s)', exc)
