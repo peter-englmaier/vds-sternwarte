@@ -1,12 +1,12 @@
 """Zentrales Logging der Webapp.
 
 Alle Logger schreiben über einen gemeinsamen Handler nach stdout (im Docker-Betrieb
-also in `docker logs`), in einem Format wie das Zugriffsprotokoll. Level und Logger-Name
+also in `docker logs`). Zeitstempel im Format [YYYY-MM-DD HH:MM:SS]. Level und Logger-Name
 stehen in eckigen Klammern; das Level ist auf feste Breite aufgefüllt, damit die
 Logger-Namen untereinander stehen:
 
-    [17/Dec/2026 10:12:03] [INFO]     [webapp.orders.mails] Mail an ... versendet
-    [17/Dec/2026 10:12:04] [ERROR]    [webapp.orders] Antrag 42 konnte nicht gespeichert werden
+    [2026-12-17 10:12:03] [INFO]     [webapp.orders.mails] Mail an ... versendet
+    [2026-12-17 10:12:04] [ERROR]    [webapp.orders] Antrag 42 konnte nicht gespeichert werden
 
 Konfiguration (config.json oder Umgebung mit Präfix FLASK_):
 
@@ -57,7 +57,6 @@ Platzhaltern schreiben (log.info("Antrag %s", id)), keine Passwörter oder Token
 import logging
 import re
 import sys
-import time
 
 from flask.logging import default_handler
 
@@ -67,23 +66,21 @@ LEVELS = ('DEBUG', 'INFO', 'ERROR')  # erlaubte Werte für LOG_LEVEL und LOG_LEV
 # Breite der Level-Spalte: das längste Level der Standardbibliothek in Klammern, '[CRITICAL]'
 _LEVEL_WIDTH = len('[CRITICAL]')
 
-_MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-           'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
-
 log = logging.getLogger(__name__)
 
 
 class AccessLogFormatter(logging.Formatter):
-    """Format '[17/Dec/2026 10:12:03] [INFO]     [logger] Meldung', Zeitstempel wie im Zugriffsprotokoll.
+    """Format '[2026-12-17 10:12:03] [INFO]     [logger] Meldung', Zeitstempel in Ortszeit.
 
     Das Level in Klammern wird auf _LEVEL_WIDTH aufgefüllt, auch für WARNING und CRITICAL aus
     Bibliotheken. Mehrzeilige Meldungen bekommen den Präfix vor jeder Zeile (z. B. Werkzeugs
-    Startmeldung mit ' * Running on ...'). Monatsnamen fest englisch, unabhängig von der Locale.
+    Startmeldung mit ' * Running on ...').
     Tracebacks hängt logging.Formatter unverändert darunter an.
     """
 
     def __init__(self):
-        super().__init__('[%(asctime)s] %(level_tag)s [%(name)s] %(message)s')
+        super().__init__('[%(asctime)s] %(level_tag)s [%(name)s] %(message)s',
+                         datefmt='%Y-%m-%d %H:%M:%S')
 
     def format(self, record):
         record.level_tag = f'[{record.levelname}]'.ljust(_LEVEL_WIDTH)
@@ -98,11 +95,6 @@ class AccessLogFormatter(logging.Formatter):
         finally:
             record.message = message
         return '\n'.join(prefix + line for line in message.splitlines() or [''])
-
-    def formatTime(self, record, datefmt=None):
-        t = time.localtime(record.created)
-        return (f'{t.tm_mday:02d}/{_MONTHS[t.tm_mon - 1]}/{t.tm_year:04d} '
-                f'{t.tm_hour:02d}:{t.tm_min:02d}:{t.tm_sec:02d}')
 
 
 def parse_level(value, setting):
