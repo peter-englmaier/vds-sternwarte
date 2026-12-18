@@ -1,0 +1,12 @@
+{# Popup-Inhalt eines belegten Kalendertages (HTMX-Fragment, siehe _calendar.html) #}
+{% for e in entries %}
+<div class="{{ 'mb-2' if not loop.last }}">
+  {% if show_observatory %}<div class="fw-bold">{{ e.observatory }}</div>{% endif %}
+  <div><span class="text-body-secondary">Antragsteller:</span> {{ e.owner or '-' }}</div>
+  <div><span class="text-body-secondary">Poweruser:</span> {{ e.poweruser or '-' }}</div>
+  <div><span class="text-body-secondary">Objekte:</span> {{ e.objects | join(', ') or '-' }}</div>
+  <div><span class="text-body-secondary">Kommentar:</span> {{ e.remark or '-' }}</div>
+</div>
+{% else %}
+<div>Keine Details gefunden.</div>
+{% endfor %}
