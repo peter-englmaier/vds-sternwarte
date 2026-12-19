@@ -15,7 +15,7 @@ from sqlalchemy import select
 from webapp.main import main  # blueprint object
 from webapp.model.db import db, ObservationRequest, PoweruserMeldung, User
 from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_PU_REJECTED, ORDER_STATUS_APPROVED, \
-    ORDER_STATUS_PU_ASSIGNED
+    ORDER_STATUS_PU_ASSIGNED, USER_ROLE_POWERUSER
 from webapp.users.utils import role_required
 
 
@@ -24,7 +24,7 @@ from webapp.users.utils import role_required
 # --------------------------------------------------------------------
 @main.route("/poweruser", methods=['GET','POST'])
 @login_required
-@role_required("poweruser")
+@role_required(USER_ROLE_POWERUSER)
 def poweruser():
     """Show the poweruser page (GET) or save the availability feedback of
     the current poweruser for an order (POST, HTMX).

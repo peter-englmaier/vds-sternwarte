@@ -279,7 +279,7 @@ Die Decorators stehen in dieser Reihenfolge unter `@….route`:
 ```python
 @orders.route("/orders/<int:order_id>/copy_order", methods=["POST"])
 @login_required                 # nicht angemeldet → Umleitung zum Login
-@role_required("user")          # Rolle fehlt → Umleitung zur Startseite (admin darf immer)
+@role_required(USER_ROLE_USER)  # Rolle "user" fehlt → Umleitung zur Startseite (admin darf immer)
 def copy_order(order_id):
     order = ObservationRequest.query.get_or_404(order_id)   # existiert nicht → 404
     if order.user_id != current_user.id:
@@ -370,7 +370,7 @@ Beispiel: eine Statistikseite unter `/orders/statistics`.
 
    @orders.route("/orders/statistics", methods=["GET"])
    @login_required
-   @role_required("user")
+   @role_required(USER_ROLE_USER)
    def show_statistics():
        """Show how often each object was observed.
 

@@ -15,7 +15,7 @@ from flask_login import login_required
 from webapp.main import main  # blueprint object
 from webapp.model.db import db, ObservationRequest, PoweruserMeldung, User
 from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_WAITING, ORDER_STATUS_PU_REJECTED, \
-    ORDER_STATUS_PU_ACCEPTED, ORDER_STATUS_APPROVED, ORDER_STATUS_PU_ASSIGNED
+    ORDER_STATUS_PU_ACCEPTED, ORDER_STATUS_APPROVED, ORDER_STATUS_PU_ASSIGNED, USER_ROLE_APPROVER
 from webapp.users.utils import role_required
 
 
@@ -24,7 +24,7 @@ from webapp.users.utils import role_required
 # --------------------------------------------------------------------
 @main.route("/approver", methods=["GET"])
 @login_required
-@role_required("approver")
+@role_required(USER_ROLE_APPROVER)
 def approver():
     """Show the orders the approver has to handle, with the feedback of the
     powerusers.

@@ -11,6 +11,7 @@ from flask_login import login_required
 
 from webapp.orders import orders  # blueprint object
 from webapp.model.db import Observatory
+from webapp.orders.constants import USER_ROLE_USER
 from webapp.orders.orderservices import calendar_service
 from webapp.users.utils import role_required
 
@@ -33,7 +34,7 @@ class ValidHTMLId(str):
 # --------------------------------------------------------------------
 @orders.route("/orders/show_calendar", methods=["GET"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def show_calendar():
     """Show the occupancy calendar of one month.
 
