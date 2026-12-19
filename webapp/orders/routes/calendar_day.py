@@ -9,6 +9,7 @@ from datetime import date
 from flask import abort, render_template, request
 from flask_login import login_required
 
+from webapp.model.db import Observatory
 from webapp.orders import orders  # blueprint object
 from webapp.orders.constants import USER_ROLE_USER
 from webapp.orders.orderservices import calendar_day_service
@@ -36,6 +37,8 @@ def calendar_day():
     if day is None:
         abort(400)
     observatory_id = request.args.get("observatory_id", default=0, type=int)
+    if observatory_id: # if non zero, must be valid
+        Observatory.query.get_or_404(observatory_id)
     entries = calendar_day_service(day, observatory_id or None)
     return render_template(
         "_calendar_day.html",
