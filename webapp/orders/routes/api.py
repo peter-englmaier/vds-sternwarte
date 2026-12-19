@@ -13,6 +13,7 @@ from flask import request, jsonify, abort
 from flask_login import current_user, login_required
 
 from webapp.orders import orders  # blueprint object
+from webapp.orders.constants import USER_ROLE_USER
 from webapp.orders.orderform import telescope_query, filterset_query
 from webapp.orders.orderservices import set_user_preference_service, get_user_preference_service
 from webapp.users.utils import role_required
@@ -48,7 +49,7 @@ class ValidUserPrefValue(str):
 # ------------------------------------------------------------------
 @orders.route("/orders/user_preference", methods=["GET"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def get_user_preference():
     """Return a preference of the current user as JSON.
 
@@ -71,7 +72,7 @@ def get_user_preference():
 # ------------------------------------------------------------------
 @orders.route("/orders/user_preference", methods=["POST"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def set_user_preference():
     """Store a preference of the current user.
 
@@ -102,7 +103,7 @@ def set_user_preference():
 # --------------------------------------------------------------
 @orders.route('/orders/get_telescopes/<int:observatory_id>')
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def get_telescopes(observatory_id):
     """Return the telescopes of an observatory as JSON.
 
@@ -118,7 +119,7 @@ def get_telescopes(observatory_id):
 # --------------------------------------------------------------
 @orders.route("/orders/get_filtersets", methods=["POST"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def get_filtersets():
     """Return the filter sets of a telescope as JSON.
 

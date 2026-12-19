@@ -10,6 +10,7 @@ from flask import abort, render_template, request
 from flask_login import login_required
 
 from webapp.orders import orders  # blueprint object
+from webapp.orders.constants import USER_ROLE_USER
 from webapp.orders.orderservices import calendar_day_service
 from webapp.users.utils import role_required
 
@@ -19,7 +20,7 @@ from webapp.users.utils import role_required
 # --------------------------------------------------------------------
 @orders.route("/orders/calendar_day", methods=["GET"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def calendar_day():
     """Show who occupies one day: owner, power user, objects and comment.
 
