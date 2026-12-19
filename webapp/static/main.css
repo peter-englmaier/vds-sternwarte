@@ -82,7 +82,7 @@ body {
     cursor: default;
 }
 
-/* Sa/So: Popup nach links öffnen, damit es nicht über den Rand ragt */
+/* Fr/Sa/So: Popup nach links öffnen, damit es nicht über den Rand ragt */
 .day-popup-left {
     left: auto;
     right: 0;
