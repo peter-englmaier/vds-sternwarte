@@ -43,8 +43,9 @@
             <td>{{order_pos.telescope.name}}</td>
             <td>{{order_pos.filterset.name}}</td>
             <!-- <td>{{order_pos.target_objecttype}}</td> Nr183 unnötige Spaten -->
-            <td>{{order_pos.target}}</td>
-            <td>{{order_pos.target_coordinates if order_pos.target_coordinates else '-' }}</td>
+            {# "(*)" hinter dem Objektnamen: eigene Koordinaten des Antragstellers #}
+            <td>{{ order_pos.target_label }}</td>
+            <td>{{ order_pos.coordinates_text or '-' }}</td>
             <!-- <td> {{ '✓' if order_pos.target_coordinates_lock == '1' else '✗' }} </td> Nr183 unnötige Spaten -->
             <td>{{order_pos.exposure_count}}</td>
             <td>{{order_pos.exposure_time}}</td>
@@ -58,6 +59,9 @@
     {% endfor %}
     <tbody>
 </table>
+{% if order_position | selectattr('has_own_coordinates') | list %}
+<p class="small text-muted">(*) Eigene Koordinaten des Antragstellers, bitte genau einhalten.</p>
+{% endif %}
 <br>
 
 {% if can_edit %}

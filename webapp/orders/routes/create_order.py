@@ -17,6 +17,7 @@ from webapp.orders.constants import ORDER_STATUS_CREATED, ORDER_STATUS_WAITING
 from webapp.orders.orderservices import (
     get_user_preference_service,
     default_positions,
+    filterset_quantities,
     position_data,
     group_blocks,
     posted_block_numbers,
@@ -57,8 +58,15 @@ def actionhandler():
     If date, observatory or a telescope is missing, the page is shown again
     with the entered data and no order is created.
 
-    :return: rendered ``edit_order_pos.html`` or a redirect.
-    :raises Forbidden: if ``submit_order`` targets an order of another user.
+    Returns
+    -------
+    str or flask.Response
+        Rendered ``edit_order_pos.html`` or a redirect.
+
+    Raises
+    ------
+    werkzeug.exceptions.Forbidden
+        If ``submit_order`` targets an order of another user.
     """
     action = request.form.get("action")
     order_id = request.form.get("order_id")
@@ -111,6 +119,7 @@ def actionhandler():
             form=form,
             order_id=None,
             blocks=blocks,
+            filterset_quantities=filterset_quantities(),
         )
 
     if action in ("save_order", "submit_new_order"):

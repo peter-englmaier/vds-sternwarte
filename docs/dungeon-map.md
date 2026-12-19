@@ -34,10 +34,13 @@
 | /orders/&lt;int:order_id&gt;/edit | GET,POST | [orders/routes/edit_order_pos.py](../webapp/orders/routes/edit_order_pos.py) | orders.edit_order_pos | [orders/templates/edit_order_pos.html](../webapp/orders/templates/edit_order_pos.html) |
 | /orders/&lt;int:order_id&gt;/positions | GET | [orders/routes/order_positions.py](../webapp/orders/routes/order_positions.py) | orders.show_order_positions | [orders/templates/order_positions.html](../webapp/orders/templates/order_positions.html) |
 | /orders/&lt;int:order_id&gt;/reservation.ics | GET | [orders/routes/order_positions.py](../webapp/orders/routes/order_positions.py) | orders.download_reservation_ical | – |
+| /orders/astronomical_night | GET | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_astronomical_night | – |
+| /orders/catalogue_search | GET | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_catalogue_search | – |
 | /orders/get_filtersets | POST | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_filtersets | – |
 | /orders/get_telescopes/&lt;int:observatory_id&gt; | GET | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_telescopes | – |
 | /orders/show_calendar | GET | [orders/routes/calendar.py](../webapp/orders/routes/calendar.py) | orders.show_calendar | – |
 | /orders/status | GET | [orders/routes/status_flow.py](../webapp/orders/routes/status_flow.py) | orders.status_flow | [orders/templates/status_flow.html](../webapp/orders/templates/status_flow.html) |
+| /orders/target_visibility | GET | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_target_visibility | – |
 | /orders/user_preference | GET | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_user_preference | – |
 | /orders/user_preference | POST | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.set_user_preference | – |
 | /password_changed | GET | [users/routes.py](../webapp/users/routes.py) | users.password_changed | [users/templates/password_changed.html](../webapp/users/templates/password_changed.html) |

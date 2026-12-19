@@ -35,7 +35,10 @@ def create_observatories_from_table(context):
     for row in context.table:
         site = Site.query.filter_by(name=row['site']).first()
         if site is None:
-            site = Site(name=row['site'], longitude=0.0, lattitude=0.0)
+            # optionale Spalten longitude/latitude; sonst 0/0
+            longitude = float(row['longitude']) if 'longitude' in row.headings else 0.0
+            latitude = float(row['latitude']) if 'latitude' in row.headings else 0.0
+            site = Site(name=row['site'], longitude=longitude, lattitude=latitude)
             db.session.add(site)
             db.session.flush()  # assign site.id before referencing it
         observatory = Observatory(name=row['name'], site_id=site.id)

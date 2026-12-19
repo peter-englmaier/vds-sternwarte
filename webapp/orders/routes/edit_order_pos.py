@@ -23,6 +23,7 @@ from webapp.orders.orderservices import (
     resolve_coordinates_service,
     get_user_preference_service,
     default_positions,
+    filterset_quantities,
     position_data,
     group_blocks,
     set_position_choices,
@@ -34,7 +35,7 @@ from webapp.orders.orderservices import (
     save_failed_message,
     reservation_error_message,
     can_edit_order,
-    future_date_error,
+    order_form_errors,
 )
 from webapp.users.utils import role_required
 
@@ -65,10 +66,21 @@ def edit_order_pos(order_id):
     * ``resolve_coordinates``: look up the coordinates of the targets and show
       the form again without saving.
 
-    :param order_id: id of the order.
-    :return: rendered ``edit_order_pos.html`` or a redirect.
-    :raises Forbidden: if the order does not exist, belongs to another user
-        (admins excepted) or is not a draft.
+    Parameters
+    ----------
+    order_id : int
+        Id of the order.
+
+    Returns
+    -------
+    str or flask.Response
+        Rendered ``edit_order_pos.html`` or a redirect.
+
+    Raises
+    ------
+    werkzeug.exceptions.Forbidden
+        If the order does not exist, belongs to another user (admins excepted)
+        or is not a draft.
     """
     action = request.form.get("action")
 
@@ -147,6 +159,7 @@ def edit_order_pos(order_id):
             form=form,
             order_id=order_id,
             blocks=blocks,
+            filterset_quantities=filterset_quantities(),
         )
 
     # -------------------------
@@ -158,9 +171,10 @@ def edit_order_pos(order_id):
     # POST save_order or submit-order: Kopf + Positionen speichern (inkl. block_no / row_in_block)
     # -------------------------
     if action == "save_order" or action == "submit_order":
-        date_error = future_date_error(form.head.request_date.data)
-        if date_error:
-            flash(date_error, "warning")
+        errors = order_form_errors(form)
+        if errors:
+            for message in errors:
+                flash(message, "warning")
             return redirect(url_for("orders.edit_order_pos", order_id=order_id))
         # Kopf speichern
         apply_head(order_head, form.head)
@@ -234,6 +248,7 @@ def edit_order_pos(order_id):
             form=form,
             order_id=order_id,
             blocks=blocks,
+            filterset_quantities=filterset_quantities(),
         )
 
     # -------------------------

@@ -193,8 +193,12 @@ function registerTelescopeBoxListeners(context = document) {
             const o = document.createElement('option');
             o.value = opt.id;
             o.textContent = opt.name;
+            // Anzahl Filter im Filterset, z. B. für exposure-times.js
+            if (opt.quantity) o.dataset.quantity = opt.quantity;
             filtersetSelect.appendChild(o);
           });
+          // neue Auswahl melden (z. B. für die Zeitberechnung)
+          filtersetSelect.dispatchEvent(new Event('change', { bubbles: true }));
         });
       });
     };
@@ -225,15 +229,13 @@ function padSec(v){
   return n.toFixed(2).padStart(5,'0');
 }
 
-/* Schreibe die eingegebenen Koordinaten in alle Zeilen des Blocks:
+/* Schreibe die Koordinaten aus den Feldern in alle Zeilen des Blocks, unabhängig vom
+   Haken "Eigene Koordinaten" (die Felder füllt auch der Objektkatalog):
    - geformatete Zeichenkette nach target_coordinates
    - rohe Werte in die versteckten Felder (ra_h, ra_m, ra_s, dec_sign, dec_d, dec_m, dec_s),
      falls sie existieren (nur auf der Rückmeldeseite vorhanden) */
 function updateTargetCoordinates(block) {
   if (!block) return;
-
-  const toggle = block.querySelector('.coord-toggle');
-  if (!toggle || !toggle.checked) return;
 
   const values = {
     ra_h: block.querySelector('.ra-h')?.value ?? '',
@@ -290,6 +292,17 @@ function updateTargetCoordinates(block) {
     });
 }
 
+/* Koordinatenfelder und target_coordinates aller Zeilen des Blocks leeren,
+   z. B. wenn das Objekt nicht (mehr) im Katalog steht */
+function clearTargetCoordinates(block) {
+  if (!block) return;
+  block.querySelectorAll('.coord-fields input').forEach(el => { el.value = ''; });
+  const sign = block.querySelector('.dec-sign');
+  if (sign) sign.value = '+';
+  block.querySelectorAll('tbody.rows-body tr.pos-row [name$="-target_coordinates"]')
+    .forEach(el => { el.value = ''; });
+}
+
 function parseTargetCoordinates(val) {
   // erwartet: "HH:MM:SS.ss +DD:MM:SS.ss" (oder -DD...)
   if (!val) return null;
@@ -308,31 +321,39 @@ function parseTargetCoordinates(val) {
 function initCoordUIFromSaved(block) {
   if (!block) return;
 
-  // 1) gespeicherten Wert aus dem WTForms-Feld holen (erste Zeile im Block)
-  const firstRow = block.querySelector('tbody.rows-body tr.pos-row');
-  const targetField = firstRow?.querySelector('input[name$="-target_coordinates"]');
-  const saved = targetField?.value?.trim();
-  if (!saved) return; // nichts gespeichert -> nichts initialisieren
+  // 1) Hat der Server die Felder schon aus ra_h … dec_s gefüllt (position_block.html)?
+  const filledByServer = ['.ra-h', '.ra-m', '.dec-d', '.dec-m']
+    .some(sel => (block.querySelector(sel)?.value ?? '') !== '');
 
-  // 2) parsen
-  const p = parseTargetCoordinates(saved);
-  if (!p) return;
+  if (!filledByServer) {
+    // 2) sonst den gespeicherten Text aus dem WTForms-Feld holen (erste Zeile im Block),
+    //    z. B. nach einem Formularfehler, bei dem nur target_coordinates mitkommt
+    const firstRow = block.querySelector('tbody.rows-body tr.pos-row');
+    const targetField = firstRow?.querySelector('input[name$="-target_coordinates"]');
+    const saved = targetField?.value?.trim();
+    if (!saved) return; // nichts gespeichert -> nichts initialisieren
 
-  // 3) UI-Felder setzen
-  const setVal = (sel, v) => {
-    const el = block.querySelector(sel);
-    if (el) el.value = v;
-  };
+    const p = parseTargetCoordinates(saved);
+    if (!p) return;
 
-  setVal('.ra-h', p.ra_h);
-  setVal('.ra-m', p.ra_m);
-  setVal('.ra-s', p.ra_s);
-  setVal('.dec-sign', p.dec_sign);
-  setVal('.dec-d', p.dec_d);
-  setVal('.dec-m', p.dec_m);
-  setVal('.dec-s', p.dec_s);
+    // 3) UI-Felder setzen
+    const setVal = (sel, v) => {
+      const el = block.querySelector(sel);
+      if (el) el.value = v;
+    };
 
-  // 4) Toggle + Sichtbarkeit aktivieren
+    setVal('.ra-h', p.ra_h);
+    setVal('.ra-m', p.ra_m);
+    setVal('.ra-s', p.ra_s);
+    setVal('.dec-sign', p.dec_sign);
+    setVal('.dec-d', p.dec_d);
+    setVal('.dec-m', p.dec_m);
+    setVal('.dec-s', p.dec_s);
+  }
+
+  // 4) Toggle + Sichtbarkeit aktivieren. Mit Objektkatalog (target-autocomplete.js)
+  //    entscheidet dieser: Haken nur, wenn die Koordinaten nicht aus dem Katalog stammen.
+  if (block.querySelector('.target_input[data-catalogue-url]')) return;
   const toggle = block.querySelector('.coord-toggle');
   const coords = block.querySelector('.coord-fields');
   if (toggle) toggle.checked = true;
@@ -575,6 +596,9 @@ function renumberRowsInAllBlocks() {
       const targetVal = readValue(targetInp);
       // Lights-Ordner (nur auf der Rückmeldeseite vorhanden)
       const lightsInp = block.querySelector('.lights_path_input');
+      // Objekttyp und Mosaik-Panel je Block (nur im Antrag vorhanden)
+      const objecttypeSel = block.querySelector('.objecttype_box');
+      const panelInp = block.querySelector('.mosaic_panel_input');
 
       // block_no in DB ist INTEGER NOT NULL (Default 1) -> wir schicken 1..n
       const idx0 = Number(block.dataset.index ?? blockIdx) || 0;
@@ -596,6 +620,15 @@ function renumberRowsInAllBlocks() {
           // Lights-Ordner gilt für alle Zeilen des Blocks
           addHidden(hidden, `positions-${globalIdx}-lights_path`, readValue(lightsInp));
         }
+        if (objecttypeSel) {
+          addHidden(hidden, `positions-${globalIdx}-target_objecttype`, readValue(objecttypeSel));
+        }
+        if (panelInp) {
+          // Panelnummer des Blocks in jede Zeile; Mosaik genau dann, wenn sie > 0 ist
+          const panel = readValue(panelInp).trim();
+          addHidden(hidden, `positions-${globalIdx}-mosaic_panel`, panel);
+          addHidden(hidden, `positions-${globalIdx}-mosaic`, Number(panel) > 0 ? 'y' : '');
+        }
 
         // <<< WICHTIG: Block/Row für UI-Rekonstruktion >>>
         addHidden(hidden, `positions-${globalIdx}-block_no`, String(blockNo));
@@ -605,6 +638,8 @@ function renumberRowsInAllBlocks() {
           const key = fieldKeyFromName(el.name);
           if (!key) return;
           if (key === 'telescope_id' || key === 'target' || key === 'lights_path') return;
+          if (objecttypeSel && key === 'target_objecttype') return;
+          if (panelInp && (key === 'mosaic_panel' || key === 'mosaic')) return;
           if (key === 'block_no' || key === 'row_in_block') return; // doppelt vermeiden (falls irgendwann gerendert)
           addHidden(hidden, `positions-${globalIdx}-${key}`, readValue(el));
         });

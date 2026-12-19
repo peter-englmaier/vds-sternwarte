@@ -38,6 +38,18 @@ ORDER_STATUS_CHOICES = [
 
 ORDER_STATUS_LABELS = dict(ORDER_STATUS_CHOICES)
 
+# Herkunft der Koordinaten einer Position (Spalte coordinate_source).
+# Ohne Koordinaten bleibt die Spalte leer (NULL).
+COORDINATE_SOURCE_USER = 'user'        # vom Antragsteller eingegeben oder verändert
+COORDINATE_SOURCE_OPENNGC = 'openngc'  # unverändert aus dem Objektkatalog (OpenNGC)
+
+COORDINATE_SOURCE_CHOICES = [
+    (COORDINATE_SOURCE_USER, 'Eigene Koordinaten'),
+    (COORDINATE_SOURCE_OPENNGC, 'OpenNGC-Katalog'),
+]
+
+COORDINATE_SOURCE_LABELS = dict(COORDINATE_SOURCE_CHOICES)
+
 # definierte User Rollen
 USER_ROLE_ADMIN = 'admin'
 USER_ROLE_APPROVER = 'approver'

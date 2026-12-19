@@ -4,6 +4,12 @@
 {#   show_lights_column       -> Lights-Ordner-Spalte im Block-Header rendern  #}
 {#   show_hidden_coord_inputs -> versteckte ra_h/dec_s/etc.-Felder pro Zeile   #}
 {#   show_mosaic_panel        -> mosaic_panel-Ziffernfeld neben Mosaik-Checkbox #}
+{#   show_block_type_and_panel -> Objekttyp und Mosaik-Panel je Block im Block-Header; #}
+{#                               ersetzt die Spalte Mosaik der Zeilen (Antrag) #}
+{#   catalogue_search_url     -> Vervollständigung des Objektnamens (target-autocomplete.js) #}
+{#   visibility_url           -> Zeitraum über 30° je Block anzeigen (target-visibility.js) #}
+{#   show_exposure_times      -> Zeit je Zeile und Gesamtzeit je Block (exposure-times.js); #}
+{#                               nutzt filterset_quantities {filterset_id: Anzahl Filter} #}
 
 <!-- Block-Toolbar -->
 <div class="d-flex justify-content-center gap-2 flex-wrap mb-2">
@@ -27,16 +33,27 @@
 
 <!-- Positionen -->
 <div class="container py-4">
-  <div id="positions-root">
+  <div id="positions-root"{% if show_exposure_times %} data-filterset-quantities="{{ filterset_quantities | default({}) | tojson | forceescape }}"{% endif %}>
 
       {% for block in blocks %}
       {% set header_idx = block.row_indices[0] %}
       {% set header_form = form.positions[header_idx] %}
+      {# gespeicherte, zerlegte Koordinaten (ra_h … dec_s) der ersten Zeile des Blocks #}
+      {% set coord = {} %}
+      {% for name in ['ra_h', 'ra_m', 'ra_s', 'dec_sign', 'dec_d', 'dec_m', 'dec_s'] %}
+        {% if header_form[name] is defined and header_form[name].data is not none %}
+          {% set _ = coord.update({name: header_form[name].data}) %}
+        {% endif %}
+      {% endfor %}
 
+      {# Herkunft der gespeicherten Koordinaten (z. B. "user"); target-autocomplete.js setzt danach
+         den Haken "Eigene Koordinaten". Leer bei neuen Blöcken und nach Formularfehlern. #}
       <div class="position-block position-relative border border-primary rounded-3 p-3 mb-3"
-           data-index="{{ loop.index0 }}" tabindex="0" aria-selected="false">
+           data-index="{{ loop.index0 }}" tabindex="0" aria-selected="false"
+           data-coordinate-source="{{ header_form.coordinate_source.data or '' if header_form.coordinate_source is defined else '' }}">
 
-        <span class="active-badge badge bg-primary position-absolute top-0 end-0 me-2 mt-2 d-none">
+        {# sitzt mittig auf dem oberen Rahmen, damit es keine Spaltenüberschrift verdeckt #}
+        <span class="active-badge badge bg-primary position-absolute top-0 end-0 translate-middle-y me-3 d-none">
           Aktiver Block
         </span>
 
@@ -46,6 +63,22 @@
             <tr>
               <th class="text-center">Teleskop</th>
               <th class="text-center">Objekt oder Koordinaten (Epoche J2000)</th>
+              {% if show_block_type_and_panel %}
+              <th class="text-center">
+                Objekttyp
+                <span data-bs-toggle="tooltip" data-bs-placement="top"
+                      title="Wird bei Auswahl eines Katalogobjekts vorgeschlagen und kann geändert werden; gilt für den ganzen Block.">
+                  <i class="bi bi-question-circle text-info"></i>
+                </span>
+              </th>
+              <th class="text-center">
+                Mosaik-Panel
+                <span data-bs-toggle="tooltip" data-bs-placement="top"
+                      title="Nummer des Mosaik-Panels; gilt für den ganzen Block. Mit einer Nummer größer 0 ist der Block ein Mosaik.">
+                  <i class="bi bi-question-circle text-info"></i>
+                </span>
+              </th>
+              {% endif %}
               {% if show_lights_column %}
               <th class="text-center">Lights-Ordner</th>
               {% endif %}
@@ -58,12 +91,17 @@
               </td>
               <td class="text-center">
 
-                <div class="d-flex align-items-center gap-3 flex-nowrap justify-content-center">
+                <div class="d-flex align-items-center column-gap-3 row-gap-1 flex-wrap justify-content-center">
+                  {# mit catalogue_search_url (nur im Antragsformular) schlägt target-autocomplete.js Katalogobjekte vor #}
+                  {% if catalogue_search_url is defined %}
+                  {{ header_form.target(placeholder="Objekt, z. B. M 31 oder NGC 7000", class_="target_input", autocomplete="off", data_catalogue_url=catalogue_search_url) }}
+                  {% else %}
                   {{ header_form.target(placeholder="Objekt", class_="target_input") }}
+                  {% endif %}
 
                   <div class="form-check">
                     <input class="form-check-input coord-toggle" type="checkbox">
-                    <label class="form-check-label">Koordinaten eingeben (Epoche J2000)</label>
+                    <label class="form-check-label text-nowrap">Eigene Koordinaten (J2000)</label>
                     <span data-bs-toggle="tooltip" data-bs-placement="top"
                           title="Auch bei Eingabe von Koordinaten einen Katalogobjektnamen angeben.
 Existiert kein Katalogobjektname, dann benutzerdefinierten Objektnamen angeben.
@@ -73,24 +111,42 @@ Nach beidem kann zukünftig in der Datenbank gesucht werden.">
                   </div>
                 </div>
 
-                <!-- Koordinatenbereich -->
-                <div class="coord-fields d-flex mt-2 d-none d-flex flex-wrap align-items-center gap-3 justify-content-center">
-                  <label class="mb-1">RA:</label>
-                  <input type="number" class="ra-h form-control form-control-sm" placeholder="h" min="0" max="23" style="width:60px;">
-                  <input type="number" class="ra-m form-control form-control-sm" placeholder="m" min="0" max="59" style="width:60px;">
-                  <input type="number" class="ra-s form-control form-control-sm" placeholder="s" step="0.01" min="0" max="59.999" style="width:80px;">
+                {# Eigenname des Katalogobjekts (z. B. "NGC 224, Andromeda Galaxy"); setzt target-autocomplete.js #}
+                <div class="catalogue-info small text-muted mt-1"></div>
 
-                  <label class="mb-1">DEC:</label>
-                  <select class="dec-sign form-control form-control-sm" style="width:30px;">
-                    <option value="+">+</option>
-                    <option value="-">−</option>
-                  </select>
-                  <input type="number" class="dec-d form-control form-control-sm" placeholder="°" min="0" max="90" style="width:60px;">
-                  <input type="number" class="dec-m form-control form-control-sm" placeholder="′" min="0" max="59" style="width:60px;">
-                  <input type="number" class="dec-s form-control form-control-sm" placeholder="″" step="0.01" min="0" max="59.999" style="width:80px;">
+                <!-- Koordinatenbereich -->
+                {# RA und Dec je in einer eigenen Zeile; innerhalb einer Zeile kein Umbruch #}
+                <div class="coord-fields mt-2 d-none d-flex flex-column align-items-start gap-2">
+                  <div class="d-flex flex-nowrap align-items-center gap-2">
+                    <label class="mb-0 text-nowrap">Rektaszension (RA):</label>
+                    <input type="number" class="ra-h form-control form-control-sm" placeholder="h" min="0" max="23" style="width:60px;" value="{{ coord.ra_h }}">
+                    <input type="number" class="ra-m form-control form-control-sm" placeholder="m" min="0" max="59" style="width:60px;" value="{{ coord.ra_m }}">
+                    <input type="number" class="ra-s form-control form-control-sm" placeholder="s" step="0.01" min="0" max="59.999" style="width:80px;" value="{{ coord.ra_s }}">
+                  </div>
+
+                  <div class="d-flex flex-nowrap align-items-center gap-2">
+                    <label class="mb-0 text-nowrap">Deklination (Dec):</label>
+                    <select class="dec-sign form-control form-control-sm" style="width:60px;">
+                      <option value="+">+</option>
+                      <option value="-" {{ 'selected' if coord.dec_sign == '-' }}>−</option>
+                    </select>
+                    <input type="number" class="dec-d form-control form-control-sm" placeholder="°" min="0" max="90" style="width:60px;" value="{{ coord.dec_d }}">
+                    <input type="number" class="dec-m form-control form-control-sm" placeholder="′" min="0" max="59" style="width:60px;" value="{{ coord.dec_m }}">
+                    <input type="number" class="dec-s form-control form-control-sm" placeholder="″" step="0.01" min="0" max="59.999" style="width:80px;" value="{{ coord.dec_s }}">
+                  </div>
                 </div>
 
               </td>
+              {% if show_block_type_and_panel %}
+              <td class="text-center">
+                {# ein Objekttyp je Block; beim Absenden in jede Zeile des Blocks übernommen #}
+                {{ header_form.target_objecttype(class_="form-select form-select-sm objecttype_box") }}
+              </td>
+              <td class="text-center">
+                {# eine Panelnummer je Block; beim Absenden in jede Zeile des Blocks übernommen #}
+                {{ header_form.mosaic_panel(class_="form-control form-control-sm mosaic_panel_input mx-auto", style="width:6.5em", placeholder="Panel", title="Panel-Nummer") }}
+              </td>
+              {% endif %}
               {% if show_lights_column %}
               <td class="lights-cell">
                 <div class="input-group input-group-sm">
@@ -112,6 +168,11 @@ Nach beidem kann zukünftig in der Datenbank gesucht werden.">
           </tbody>
         </table>
 
+        {% if visibility_url is defined %}
+        {# Zeitraum über 30° Höhe am Standort, in voller Blockbreite; setzt target-visibility.js #}
+        <div class="target-visibility small text-muted text-center mb-1" data-url="{{ visibility_url }}"></div>
+        {% endif %}
+
         <!-- Aufnahmedetails -->
         <table class="table table-bordered table-striped table-hover mb-0">
           <thead>
@@ -127,8 +188,19 @@ Nach beidem kann zukünftig in der Datenbank gesucht werden.">
               <th class="expert-field">Koordinaten RA DEC</th>
               <th class="expert-field">Sperre</th>
               <th class="text-center">Anzahl Bilder</th>
-              <th class="text-center">Bel. Zeit</th>
+              <th class="text-center">Bel. Zeit{% if show_exposure_times %} [s]{% endif %}</th>
+              {% if show_exposure_times %}
+              <th class="text-center">
+                Zeit [h:mm:ss]
+                <span data-bs-toggle="tooltip" data-bs-placement="top"
+                      title="Anzahl Bilder × Belichtungszeit je Filter; bei mehreren Filtern im Filterset zusätzlich die Gesamtzeit.">
+                  <i class="bi bi-question-circle text-info"></i>
+                </span>
+              </th>
+              {% endif %}
+              {% if not show_block_type_and_panel %}
               <th class="text-center">Mosaik</th>
+              {% endif %}
               <th class="expert-field">Startzeit</th>
               <th class="expert-field">Gain</th>
               <th class="expert-field">Offset</th>
@@ -182,6 +254,12 @@ Nach beidem kann zukünftig in der Datenbank gesucht werden.">
                 <td class="expert-field">{{ rowform.target_coordinates_lock(size=1) }}</td>
                 <td class="text-center">{{ rowform.exposure_count(size=2) }}</td>
                 <td class="text-center">{{ rowform.exposure_time(size=2) }}</td>
+                {% if show_exposure_times %}
+                {# Zeit der Zeile; setzt exposure-times.js #}
+                <td class="text-center text-nowrap row-time"></td>
+                {% endif %}
+                {# mit show_block_type_and_panel ergibt sich Mosaik aus der Panelnummer des Blocks (edit-pos.js) #}
+                {% if not show_block_type_and_panel %}
                 <td class="text-center">
                   {% if show_mosaic_panel %}
                   <div class="d-flex justify-content-center align-items-center gap-1">
@@ -194,6 +272,7 @@ Nach beidem kann zukünftig in der Datenbank gesucht werden.">
                   </div>
                   {% endif %}
                 </td>
+                {% endif %}
                 <td class="expert-field">{{ rowform.exposure_starttime(size=1, placeholder="HH:MM") }}</td>
                 <td class="expert-field">{{ rowform.exposure_gain(size=1) }}</td>
                 <td class="expert-field">{{ rowform.exposure_offset(size=1) }}</td>
@@ -203,6 +282,10 @@ Nach beidem kann zukünftig in der Datenbank gesucht werden.">
             {% endfor %}
           </tbody>
         </table>
+        {% if show_exposure_times %}
+        {# Gesamtzeit aller Aufnahmen dieses Blocks; setzt exposure-times.js #}
+        <div class="block-total text-end fw-bold mt-2 d-none"></div>
+        {% endif %}
 
       </div>
     {% endfor %}

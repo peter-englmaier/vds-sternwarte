@@ -7,6 +7,9 @@
   .expert-field.visible { display: table-cell; }
   #coord-btn { display: none; }
   #coord-btn.visible { display: inline-block; }
+  /* Zeitraum über 30°: zwei Zeilen Platz, damit der Inhalt beim Wechsel von
+     "wird berechnet" zum Ergebnis nicht springt (target-visibility.js) */
+  .target-visibility:not(:empty) { min-height: 2lh; }
 </style>
 
 {# order_id is None for a new order that is not saved yet #}
@@ -14,7 +17,10 @@
 
 <h2>{{ 'Antrag für Teleskopzeit bearbeiten' }}</h2>
 
-<form id="edit-pos-form" method="post"
+{# autocomplete="off": der Browser stellt beim Neuladen keine alten Eingaben
+   wieder her; sonst entsteht ein Mischzustand (z. B. Datum gesetzt, aber
+   Anzeige leer, Teleskopliste nicht geladen) #}
+<form id="edit-pos-form" method="post" autocomplete="off"
       action="{{ url_for('orders.actionhandler') if is_new else url_for('orders.edit_order_pos', order_id=order_id) }}"
       data-filtersets-url="{{ url_for('orders.get_filtersets') }}"
 >
@@ -34,12 +40,13 @@
   <table class="table table-bordered table-striped table-hover">
     <thead>
       <tr>
-        <th>Datum</th>
         <th>Observatorium</th>
+        <th>Datum</th>
       </tr>
     </thead>
     <tbody>
       <tr>
+        <td>{{ form.head.observatory_name(id="observatory_select", data_telescopes_url=url_for('orders.get_telescopes', observatory_id=0)) }}</td>
         <td>
           {{ form.head.request_date(class="form-control", type="hidden") }}
           <span id="selected_date_display">
@@ -60,7 +67,13 @@
             Kalender
           </button>
         </td>
-        <td>{{ form.head.observatory_name(id="observatory_select", data_telescopes_url=url_for('orders.get_telescopes', observatory_id=0)) }}</td>
+      </tr>
+      <tr>
+        <td colspan="2" id="astro-night" class="small text-muted" data-url="{{ url_for('orders.get_astronomical_night') }}">
+          Astronomische Nacht: <span id="astro-night-text">Bitte Observatorium und Datum wählen</span>
+          {# Warnung, wenn dem Standort Koordinaten fehlen; Text kommt von der API #}
+          <div id="astro-night-warning" class="alert alert-warning py-1 px-2 mt-1 mb-0 d-none" role="alert"></div>
+        </td>
       </tr>
     </tbody>
   </table>
@@ -88,6 +101,10 @@
 {% set show_lights_column = false %}
 {% set show_hidden_coord_inputs = false %}
 {% set show_mosaic_panel = false %}
+{% set show_block_type_and_panel = true %}
+{% set show_exposure_times = true %}
+{% set catalogue_search_url = url_for('orders.get_catalogue_search') %}
+{% set visibility_url = url_for('orders.get_target_visibility') %}
 {% include "position_block.html" with context %}
 
   <div id="date_required_hint" class="alert alert-warning d-none" role="alert">
@@ -211,8 +228,99 @@ document.getElementById('observatory_select')?.addEventListener('change', functi
       });
     });
 });
+
+/* ===================== Wiederhergestellte Eingaben abgleichen ===================== */
+// Stellt ein Browser trotz autocomplete="off" alte Eingaben wieder her (Neuladen,
+// Zurück-Taste), tut er das ohne Ereignisse. Dann Datumsanzeige und Teleskopliste
+// an die wiederhergestellten Werte anpassen.
+function syncRestoredState() {
+  const dateInput = document.getElementById('{{ form.head.request_date.id }}');
+  const display = document.getElementById('selected_date_display');
+  const m = dateInput?.value.match(/^(\d\d\d\d)-(\d\d)-(\d\d)$/);
+  if (display) display.textContent = m ? [m[3], m[2], m[1]].join('.') : 'Kein Datum ausgewählt';
+
+  const observatory = document.getElementById('observatory_select');
+  const emptyTelescopes = [...document.querySelectorAll('#positions-root select.telescope_box')]
+    .some(select => select.options.length === 0);
+  if (observatory?.value && emptyTelescopes) {
+    observatory.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+}
+window.addEventListener('pageshow', syncRestoredState);
+</script>
+
+<script>
+/* ===================== Astronomische Nacht ===================== */
+// Beginn und Ende (Sonne tiefer als -18°) zu Observatorium und Datum,
+// in der Zeitzone des Browsers (Cookie "tz"), sonst in der Ortszeit des Standorts.
+// Fehlen dem Standort die Koordinaten, zeigt die Seite die Warnung der API.
+(function () {
+  const cell = document.getElementById('astro-night');
+  const text = document.getElementById('astro-night-text');
+  const warning = document.getElementById('astro-night-warning');
+  const dateInput = document.getElementById('{{ form.head.request_date.id }}');
+  const observatory = document.getElementById('observatory_select');
+  if (!cell || !text || !warning || !dateInput || !observatory) return;
+  let lastQuery = null;
+
+  // Warnung anzeigen bzw. mit leerem Text ausblenden
+  function showWarning(message) {
+    warning.textContent = message || '';
+    warning.classList.toggle('d-none', !message);
+  }
+
+  // Nacht zur aktuellen Auswahl laden und anzeigen
+  function updateAstroNight() {
+    if (!dateInput.value || !observatory.value) {
+      lastQuery = null;
+      text.textContent = 'Bitte Observatorium und Datum wählen';
+      showWarning(null);
+      return;
+    }
+    const query = new URLSearchParams({ observatory_id: observatory.value, date: dateInput.value }).toString();
+    if (query === lastQuery) return;
+    lastQuery = query;
+    text.textContent = 'wird berechnet …';
+    showWarning(null);
+    fetch(`${cell.dataset.url}?${query}`)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(night => {
+        if (query !== lastQuery) return;  // inzwischen neue Auswahl
+        if (night.missing_coordinates) {
+          text.textContent = 'nicht berechenbar';
+          showWarning(night.warning);
+          return;
+        }
+        const zone = `${night.browser_time ? '' : 'Ortszeit '}(${night.timezone}, ${night.utc_offset})`;
+        if (night.start && night.end) {
+          text.textContent = `${night.start_date} ${night.start} bis ${night.end_date} ${night.end} ${zone}, Dauer ${night.duration} h`;
+        } else if (night.start) {
+          text.textContent = `ab ${night.start_date} ${night.start} ${zone}, Ende nach dem Mittag des Folgetags`;
+        } else {
+          text.textContent = 'in dieser Nacht wird die Sonne nicht tiefer als -18°';
+        }
+      })
+      .catch(() => {
+        if (query !== lastQuery) return;
+        lastQuery = null;
+        text.textContent = 'konnte nicht berechnet werden';
+      });
+  }
+
+  observatory.addEventListener('change', updateAstroNight);
+  // Der Kalender setzt das Datum ohne Ereignis
+  document.getElementById('calendar-container-modal')?.addEventListener('hidden.bs.modal', updateAstroNight);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', updateAstroNight);
+  } else {
+    updateAstroNight();
+  }
+})();
 </script>
 
 <script src="{{ url_for('static', filename='edit-pos.js') }}"></script>
+<script src="{{ url_for('static', filename='target-autocomplete.js') }}"></script>
+<script src="{{ url_for('static', filename='target-visibility.js') }}"></script>
+<script src="{{ url_for('static', filename='exposure-times.js') }}"></script>
 
 {% endblock content %}

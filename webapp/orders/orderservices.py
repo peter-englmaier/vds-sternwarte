@@ -10,28 +10,11 @@ import re
 from webapp import db
 from .constants import ORDER_STATUS_CREATED, ORDER_STATUS_WAITING, USER_ROLE_ADMIN
 from webapp.model.db import UserPreferences, ObservatoryReservation, Observatory
-from webapp.model.db import User
+from webapp.model.db import User, Filterset
 from .orderform import telescope_query, filterset_query
+from .coordinates import coordinate_parts, format_coordinates, resolve_coordinates, strip_marker
 
 log = logging.getLogger(__name__)
-
-# --------------------------------------------------------------------------
-#  Umformung von dezimal Koordinaten in die Stunden / Minuten und Winkelgrad
-# --------------------------------------------------------------------------
-def deg_to_hms(ra_deg):
-    hours = ra_deg / 15
-    h = int(hours)
-    m = int((hours - h) * 60)
-    s = (hours - h - m/60) * 3600
-    return f"{h:02d}:{m:02d}:{s:06.3f}"
-
-def deg_to_dms(dec_deg):
-    sign = '+' if dec_deg >= 0 else '-'
-    dec_deg = abs(dec_deg)
-    d = int(dec_deg)
-    m = int((dec_deg - d) * 60)
-    s = (dec_deg - d - m/60) * 3600
-    return f"{sign}{d:02d}:{m:02d}:{s:05.2f}"
 
 # --------------------------------------------------------------------------
 # Neuen Antrags-Positionssarz mit Defaultwerten initialisieren
@@ -138,22 +121,74 @@ def delete_order_service(order_id):
 # Suche nach Objekt in Katalogen, Rückgabe des gefundenen Datensatzes
 # --------------------------------------------------------------------------
 
+def catalogue_search_key(sky_object):
+    """Normalise an object name for the catalogue search.
+
+    Upper case, without blanks or separators and without leading zeros of
+    the number: ``'ngc 0224'`` -> ``'NGC224'``, ``'Sh2-155'`` -> ``'SH2155'``.
+
+    Parameters
+    ----------
+    sky_object : str or None
+        Name as entered by the user.
+
+    Returns
+    -------
+    str
+        Normalised name, compared with ``_normalised_catalogue_name``.
+    """
+    key = re.sub(r'[\W_]', '', sky_object or '', flags=re.UNICODE).upper()
+    return re.sub(r'(?<=[A-Z])0+(?=\d)', '', key)
+
+
+def _normalised_catalogue_name():
+    """SQL expression of ``Catalogue.name`` in the form of ``catalogue_search_key``."""
+    return func.replace(
+        func.replace(
+            func.replace(func.upper(Catalogue.name), '-', ''),
+            ' ',
+            ''
+        ),
+        '.',
+        ''
+    )
+
+
 def catalogue_query(sky_object):
-    norm_name = re.sub(r'[\W]', '', sky_object, flags=re.UNICODE).upper()
+    """Return the catalogue entry whose name matches exactly, or ``None``."""
+    norm_name = catalogue_search_key(sky_object)
+    if not norm_name:
+        return None
+    return Catalogue.query.filter(_normalised_catalogue_name() == norm_name).first()
+
+
+def catalogue_search(sky_object, limit=10):
+    """Return catalogue entries whose name starts with the input.
+
+    Used for the completion while typing. Shorter names come first, so that
+    ``M1`` lists ``M 1`` before ``M 101``.
+
+    Parameters
+    ----------
+    sky_object : str
+        Beginning of the name as entered by the user.
+    limit : int, optional
+        Maximum number of entries, default 10.
+
+    Returns
+    -------
+    list of Catalogue
+        Empty for an empty input.
+    """
+    norm_name = catalogue_search_key(sky_object)
+    if not norm_name:
+        return []
     return (
         Catalogue.query
-        .filter(
-            func.replace(
-                func.replace(
-                    func.replace(func.upper(Catalogue.name), '-', ''),
-                    ' ',
-                    ''
-                ),
-                '.',
-                ''
-            ) == norm_name
-        )
-        .first()
+        .filter(_normalised_catalogue_name().like(norm_name + '%'))
+        .order_by(func.length(Catalogue.name), Catalogue.name)
+        .limit(limit)
+        .all()
     )
 
 # ------------------------------------------------------------------------------------------------------
@@ -173,11 +208,12 @@ def resolve_coordinates_service( orderpositions ):
             if coordinates:
 # Mit Astropy
 #                item.target_coordinates.data = SkyCoord(ra=coordinates.ra * u.degree, dec=coordinates.dec * u.degree)
-                item.target_coordinates.data = deg_to_hms(coordinates.ra) + ' ' + deg_to_dms(coordinates.dec)
+                item.target_coordinates.data = format_coordinates(coordinates.ra, coordinates.dec)
                 resolved += 1
             else:
                 ambigious += 1
-                item.target_coordinates.data = '???'
+                # keine Platzhalter wie '???' speichern: unbekannte Koordinaten bleiben leer
+                item.target_coordinates.data = ''
 
     return orderpositions, count, resolved, ambigious
 
@@ -357,31 +393,72 @@ def default_positions(observatory_id):
     return position_items
 
 
+def filterset_quantities():
+    """Return the number of filters of every filter set.
+
+    Used by ``exposure-times.js`` to calculate the time of each row and the
+    total time of each block.
+
+    Returns
+    -------
+    dict
+        ``{filterset_id: quantity}``; ``quantity`` is at least 1.
+    """
+    return {fs.id: max(fs.quantity or 1, 1) for fs in Filterset.query.all()}
+
+
 def position_data(position_items):
     """Convert positions into the data dicts of ``form.positions``.
 
-    :param position_items: iterable of ``ObservationRequestPosition``.
-    :return: list of dicts for ``form.process(data={"positions": ...})``.
+    The coordinates come from ``ra_deg``/``dec_deg``; positions saved before
+    these columns existed fall back to ``target_coordinates`` and
+    ``ra_h`` … ``dec_s``.
+
+    Parameters
+    ----------
+    position_items : iterable of ObservationRequestPosition
+        The positions to convert.
+
+    Returns
+    -------
+    list of dict
+        Data for ``form.process(data={"positions": ...})``.
     """
-    return [
-        {
-            "telescope_id": pos.telescope_id,
-            "target": pos.target,
-            "filterset_id": pos.filterset_id,
-            "target_objecttype": pos.target_objecttype,
-            "target_coordinates": pos.target_coordinates,
-            "target_coordinates_lock": pos.target_coordinates_lock != "0",
-            "exposure_count": pos.exposure_count,
-            "exposure_time": pos.exposure_time,
-            "mosaic": bool(getattr(pos, "mosaic", False)),
-            "exposure_starttime": pos.exposure_starttime,
-            "exposure_gain": pos.exposure_gain,
-            "exposure_offset": pos.exposure_offset,
-            "exposure_dither": pos.exposure_dither,
-            "exposure_focus": pos.exposure_focus,
+    return [_position_dict(pos) for pos in position_items]
+
+
+def _position_dict(pos):
+    """Return the form data of one position, see ``position_data``."""
+    if pos.ra_deg is not None and pos.dec_deg is not None:
+        coordinates = {
+            "target_coordinates": format_coordinates(pos.ra_deg, pos.dec_deg),
+            **coordinate_parts(pos.ra_deg, pos.dec_deg),
         }
-        for pos in position_items
-    ]
+    else:
+        coordinates = {
+            "target_coordinates": pos.target_coordinates,
+            "ra_h": pos.ra_h, "ra_m": pos.ra_m, "ra_s": pos.ra_s,
+            "dec_sign": pos.dec_sign, "dec_d": pos.dec_d, "dec_m": pos.dec_m, "dec_s": pos.dec_s,
+        }
+    return {
+        "telescope_id": pos.telescope_id,
+        "target": pos.target,
+        "filterset_id": pos.filterset_id,
+        "target_objecttype": pos.target_objecttype,
+        **coordinates,
+        "target_coordinates_lock": pos.target_coordinates_lock != "0",
+        # nur zur Anzeige (Haken "Eigene Koordinaten"); beim Speichern neu bestimmt
+        "coordinate_source": pos.coordinate_source,
+        "exposure_count": pos.exposure_count,
+        "exposure_time": pos.exposure_time,
+        "mosaic": bool(getattr(pos, "mosaic", False)),
+        "mosaic_panel": pos.mosaic_panel,
+        "exposure_starttime": pos.exposure_starttime,
+        "exposure_gain": pos.exposure_gain,
+        "exposure_offset": pos.exposure_offset,
+        "exposure_dither": pos.exposure_dither,
+        "exposure_focus": pos.exposure_focus,
+    }
 
 
 def group_blocks(block_numbers):
@@ -462,21 +539,79 @@ def apply_head(order_head, head_form):
     order_head.remark = head_form.remark.data
 
 
+def is_mosaic(mosaic, mosaic_panel):
+    """Tell whether a position is a mosaic: checkbox set or panel number > 0."""
+    return bool(mosaic) or (mosaic_panel or 0) > 0
+
+
+def block_mosaic(position_forms, block_numbers):
+    """Determine mosaic and panel number of each block from its rows.
+
+    A block is a mosaic if one of its rows has ``mosaic`` or a panel number
+    > 0; the panel number is the first one > 0 of its rows.
+
+    Parameters
+    ----------
+    position_forms : iterable of Form
+        Subforms of the positions (``form.positions``).
+    block_numbers : iterable of int
+        Block number of each position, same order.
+
+    Returns
+    -------
+    dict
+        Block number -> ``(mosaic, mosaic_panel)``; panel ``None`` if no
+        number > 0 is given.
+    """
+    result = {}
+    for pos_form, block_no in zip(position_forms, block_numbers):
+        mosaic, panel = result.get(block_no, (False, None))
+        row_panel = pos_form.mosaic_panel.data
+        if panel is None and (row_panel or 0) > 0:
+            panel = row_panel
+        result[block_no] = (mosaic or is_mosaic(pos_form.mosaic.data, row_panel), panel)
+    return result
+
+
 def save_positions_service(form, order_id, form_data):
     """Replace the positions of an order with the posted ones.
 
     Adds the new positions to the session but does not commit.
 
-    :param form: ``ObservationRequestPositionsForm`` with the posted positions.
-    :param order_id: id of the order the positions belong to.
-    :param form_data: posted form data, usually ``request.form``; provides
-        ``block_no`` and ``row_in_block`` of each position.
+    The coordinates are stored as ``ra_deg``/``dec_deg`` with their
+    ``coordinate_source``, determined here and not taken from the browser
+    (see ``coordinates.resolve_coordinates``): catalogue coordinates, also
+    when the requester entered exactly them, give ``openngc``, other entered
+    coordinates ``user``, and without both nothing is stored. Until the old
+    columns are removed, ``target_coordinates`` and ``ra_h`` … ``dec_s`` are
+    written from the same values; ``target_coordinates_lock`` is stored as
+    posted.
+
+    Parameters
+    ----------
+    form : ObservationRequestPositionsForm
+        Form with the posted positions.
+    order_id : int
+        Id of the order the positions belong to.
+    form_data : werkzeug.datastructures.MultiDict
+        Posted form data, usually ``request.form``; provides ``block_no`` and
+        ``row_in_block`` of each position.
     """
     ObservationRequestPosition.query.filter_by(observation_request_id=order_id).delete()
 
     block_numbers = posted_block_numbers(form_data, len(form.positions))
+    mosaic_of_block = block_mosaic(form.positions, block_numbers)
+    catalogue_entries = {}  # Objektname -> Katalogeintrag; alle Zeilen eines Blocks teilen ihn
     for idx, pos_form in enumerate(form.positions):
+        mosaic, mosaic_panel = mosaic_of_block[block_numbers[idx]]
         row_in_block = _posted_int(form_data, f"positions-{idx}-row_in_block")
+
+        # "(*)" zeigt das Formular nur an (eigene Koordinaten); gespeichert wird der Name ohne
+        target = strip_marker(pos_form.target.data)
+        if target not in catalogue_entries:
+            catalogue_entries[target] = catalogue_query(target or '')
+        ra_deg, dec_deg, coordinate_source = resolve_coordinates(
+            pos_form.target_coordinates.data, catalogue_entries[target])
 
         # target_coordinates_lock: DB ist VARCHAR(1)
         # -> konsistent als "0"/"1" speichern, damit GET ( != "0") stimmt
@@ -493,14 +628,21 @@ def save_positions_service(form, order_id, form_data):
                 row_in_block=row_in_block,
                 observation_request_id=order_id,
                 telescope_id=pos_form.telescope_id.data,
-                target=pos_form.target.data,
+                target=target,
                 filterset_id=pos_form.filterset_id.data,
                 target_objecttype=pos_form.target_objecttype.data,
-                target_coordinates=pos_form.target_coordinates.data,
+                ra_deg=ra_deg,
+                dec_deg=dec_deg,
+                coordinate_source=coordinate_source,
+                # alte Spalten aus denselben Werten, bis sie entfernt werden
+                target_coordinates=format_coordinates(ra_deg, dec_deg),
                 target_coordinates_lock=lock_db,
+                **coordinate_parts(ra_deg, dec_deg),
                 exposure_count=pos_form.exposure_count.data,
                 exposure_time=pos_form.exposure_time.data,
-                mosaic=bool(pos_form.mosaic.data),
+                # Mosaik und Panel gelten für den ganzen Block
+                mosaic=mosaic,
+                mosaic_panel=mosaic_panel,
                 exposure_starttime=pos_form.exposure_starttime.data,
                 exposure_gain=pos_form.exposure_gain.data,
                 exposure_offset=pos_form.exposure_offset.data,
@@ -568,8 +710,15 @@ def order_form_errors(form):
     The form is not validated with WTForms, so missing values would only show
     up as database errors when saving.
 
-    :param form: ``ObservationRequestPositionsForm`` with the posted data.
-    :return: list of messages for the user; empty if the order can be saved.
+    Parameters
+    ----------
+    form : ObservationRequestPositionsForm
+        Form with the posted data.
+
+    Returns
+    -------
+    list of str
+        Messages for the user; empty if the order can be saved.
     """
     errors = []
     if not form.head.request_date.data:
@@ -580,6 +729,9 @@ def order_form_errors(form):
         errors.append("Bitte wähle ein Observatorium aus.")
     if any(not pos_form.telescope_id.data for pos_form in form.positions):
         errors.append("Bitte wähle in jeder Aufnahmezeile ein Teleskop aus.")
+    # Objektname ist Pflicht; Katalogtreffer und Koordinaten sind es nicht
+    if any(not (strip_marker(pos_form.target.data) or "").strip() for pos_form in form.positions):
+        errors.append("Bitte gib in jedem Block einen Objektnamen an.")
     return errors
 
 
