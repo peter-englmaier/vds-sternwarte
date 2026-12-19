@@ -1,5 +1,3 @@
-[2026-12-18 22:03:50] [INFO]     [webapp.logging_setup] LOG_LEVEL ist nicht konfiguriert, verwende INFO
-[2026-12-18 22:03:50] [INFO]     [webapp.logging_setup] LOG_LEVELS ist nicht konfiguriert, alle Logger verwenden LOG_LEVEL
 # Map of URLs, routes, and templates
 
 <!-- automatisch erzeugt mit docs/dungeon_keeper.py, nicht von Hand bearbeiten -->
