@@ -32,7 +32,7 @@ def calendar_day():
 
     :return: rendered ``_calendar_day.html`` fragment.
     """
-    day = request.args.get("day", type=date.fromisoformat)  # None if missing or invalid
+    day = request.args.get("day", type=date.fromisoformat, default=None) # None if missing or invalid
     if day is None:
         abort(400)
     observatory_id = request.args.get("observatory_id", default=0, type=int)
