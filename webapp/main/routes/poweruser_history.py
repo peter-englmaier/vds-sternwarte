@@ -9,7 +9,8 @@ from flask_login import current_user, login_required
 
 from webapp.main import main  # blueprint object
 from webapp.model.db import ObservationRequest, User
-from webapp.orders.constants import ORDER_STATUS_PU_REJECTED, ORDER_STATUS_PU_ACCEPTED, ORDER_STATUS_PU_ASSIGNED
+from webapp.orders.constants import ORDER_STATUS_PU_REJECTED, ORDER_STATUS_PU_ACCEPTED, ORDER_STATUS_PU_ASSIGNED, \
+    USER_ROLE_POWERUSER
 from webapp.users.utils import role_required
 
 
@@ -18,7 +19,7 @@ from webapp.users.utils import role_required
 # --------------------------------------------------------------------
 @main.route("/poweruser_order_history")
 @login_required
-@role_required("poweruser")
+@role_required(USER_ROLE_POWERUSER)
 def poweruser_order_history():
     """Show all orders that were assigned to a poweruser, newest first.
 

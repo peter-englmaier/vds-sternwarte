@@ -17,7 +17,7 @@ from webapp.orders.constants import (
     ORDER_STATUS_APPROVED,
     ORDER_STATUS_REJECTED,
     ORDER_STATUS_PU_ASSIGNED,
-    ORDER_STATUS_PU_ACCEPTED,
+    ORDER_STATUS_PU_ACCEPTED, USER_ROLE_POWERUSER,
 )
 from webapp.users.utils import role_required
 
@@ -31,7 +31,7 @@ from webapp.users.utils import role_required
 ## Let's restrict to power users for the time being
 @orders.route("/obs_requests")
 @login_required
-@role_required("poweruser")
+@role_required(USER_ROLE_POWERUSER)
 def obs_request_complete():
     """Show all orders, sorted by request date.
 

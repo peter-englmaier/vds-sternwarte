@@ -10,6 +10,7 @@ from flask import render_template
 from flask_login import login_required
 
 from webapp.orders import orders  # blueprint object
+from webapp.orders.constants import USER_ROLE_USER
 from webapp.users.utils import role_required
 
 
@@ -18,7 +19,7 @@ from webapp.users.utils import role_required
 # --------------------------------------------------------------------
 @orders.route("/orders/status", methods=["GET"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def status_flow():
     """Show the flow diagram and the description of the order statuses.
 

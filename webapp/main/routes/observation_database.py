@@ -3,12 +3,13 @@ from flask_login import login_required
 
 from webapp.main import main
 from webapp.model.db import User
+from webapp.orders.constants import USER_ROLE_USER
 from webapp.users.utils import role_required
 
 
 @main.route('/observationlist_complete', methods=['GET'])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def observation_database():
     from datetime import date, datetime
     from sqlalchemy import extract, or_

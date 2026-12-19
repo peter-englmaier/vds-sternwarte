@@ -20,7 +20,7 @@ from webapp.model.db import User, ObservationRequest, ObservatoryReservation
 from webapp.orders import orders  # blueprint object
 from webapp.orders.constants import (
     ORDER_STATUS_PU_ACCEPTED, ORDER_STATUS_PU_ASSIGNED, ORDER_STATUS_APPROVED,
-    ORDER_STATUS_WAITING, ORDER_STATUS_PU_REJECTED,
+    ORDER_STATUS_WAITING, ORDER_STATUS_PU_REJECTED, USER_ROLE_POWERUSER, USER_ROLE_APPROVER,
 )
 from webapp.orders.mails import send_approve_email, send_accept_email, send_putime_email
 from webapp.orders.orderservices import error_reference, error_message
@@ -42,7 +42,7 @@ ASSIGNABLE_STATUSES = (
 # --------------------------------------------------------------------
 @orders.route("/poweruser/<int:order_id>/pu_accept", methods=["POST"])
 @login_required
-@role_required("poweruser")
+@role_required(USER_ROLE_POWERUSER)
 def pu_accept(order_id):
     """Poweruser takes over an order assigned to them (status PU accepted).
 
@@ -78,7 +78,7 @@ def pu_accept(order_id):
 # --------------------------------------------------------------------
 @orders.route("/approver/assign_poweruser", methods=["POST"])
 @login_required
-@role_required("approver")
+@role_required(USER_ROLE_APPROVER)
 def approver_assign_poweruser():
     """Assign a poweruser to an order (HTMX request).
 
@@ -155,7 +155,7 @@ def approver_assign_poweruser():
 # --------------------------------------------------------------------
 @orders.route("/approver/<int:order_id>/approve", methods=["POST"])
 @login_required
-@role_required("approver")
+@role_required(USER_ROLE_APPROVER)
 def approve_order(order_id):
     """Approver accepts an order.
 
@@ -207,7 +207,7 @@ def approve_order(order_id):
 
 @orders.route("/approver/assign_poweruser_form", methods=["GET"])
 @login_required
-@role_required("approver")
+@role_required(USER_ROLE_APPROVER)
 def approver_assign_poweruser_form():
     """Return the button to (re)assign a poweruser (HTMX request).
 
