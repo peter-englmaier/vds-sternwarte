@@ -13,6 +13,9 @@ import textwrap
 PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # docs/..
 os.chdir(PROJECT_DIR)  # webapp/config.py liest config.json relativ zum cwd
 sys.path.insert(0, PROJECT_DIR)
+# Die Webapp loggt nach stdout; ohne diese Zeile landen INFO-Meldungen in der dungeon-map.md.
+# setdefault: ein beim Aufruf gesetztes FLASK_LOG_LEVEL hat Vorrang.
+os.environ.setdefault("FLASK_LOG_LEVEL", "ERROR")
 from webapp import create_app  # noqa: E402
 
 ROOT = os.path.join(PROJECT_DIR, "webapp")
