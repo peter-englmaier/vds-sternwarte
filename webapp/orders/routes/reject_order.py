@@ -13,7 +13,7 @@ from webapp import db
 from webapp.model.db import User, ObservationRequest, ObservationRequestPosition, ObservatoryReservation, Observatory
 from webapp.orders import orders  # blueprint object
 from webapp.orders.orderform import RejectOrderForm
-from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_REJECTED
+from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_REJECTED, USER_ROLE_APPROVER
 from webapp.orders.mails import send_reject_email
 from webapp.orders.orderservices import error_reference, error_message
 from webapp.users.utils import role_required
@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 # --------------------------------------------------------------------
 @orders.route("/approver/<int:order_id>/reject", methods=["GET", "POST"])
 @login_required
-@role_required("approver")
+@role_required(USER_ROLE_APPROVER)
 def reject_order(order_id):
     """Show and process the form to reject an order.
 

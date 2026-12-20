@@ -64,6 +64,35 @@ body {
     border: 1px solid #dee2e6;
 }
 
+/* Popup mit Antragsdetails an belegten Kalendertagen (Inhalt per HTMX geladen) */
+.calendar-table td[data-has-popup] {
+    position: relative;
+}
+
+.day-popup {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 1060;
+    min-width: 16rem;
+    max-width: 22rem;
+    font-size: 0.9rem;
+    font-weight: normal;
+    cursor: default;
+}
+
+/* Fr/Sa/So: Popup nach links öffnen, damit es nicht über den Rand ragt */
+.day-popup-left {
+    left: auto;
+    right: 0;
+}
+
+.calendar-table td[data-has-popup]:hover > .day-popup,
+.calendar-table td[data-has-popup]:focus-within > .day-popup {
+    display: block;
+}
+
 /* Eigenschaften Radiobutton
 bessere Lesbarkeit im Dark und Light Modus, Kreise ohne weißen Punkt */
 

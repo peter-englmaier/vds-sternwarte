@@ -19,7 +19,7 @@ from webapp.users.utils import role_required
 # --------------------------------------------------------------------
 @main.route("/gast", methods=["GET"])
 @login_required
-@role_required("approver")
+@role_required(USER_ROLE_APPROVER)
 def gast():
     """Show all users waiting for activation: members of the guest group and
     users without any group.
@@ -64,7 +64,7 @@ def gast():
 # --------------------------------------------------------------------
 @main.route("/gast/approve", methods=["POST"])
 @login_required
-@role_required("approver")
+@role_required(USER_ROLE_APPROVER)
 def gast_approve():
     """Activate a user: remove them from the guest group and add them to the
     user group.
@@ -116,7 +116,7 @@ def gast_approve():
 # --------------------------------------------------------------------
 @main.route("/gast/delete", methods=["POST"])
 @login_required
-@role_required("approver")
+@role_required(USER_ROLE_APPROVER)
 def gast_delete():
     """Delete a user: remove user.
 

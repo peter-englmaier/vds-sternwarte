@@ -13,7 +13,7 @@ from webapp import db
 from webapp.model.db import ObservationRequest
 from webapp.orders import orders  # blueprint object
 from webapp.orders.orderform import ObservationRequestPositionsForm
-from webapp.orders.constants import ORDER_STATUS_CREATED, ORDER_STATUS_WAITING
+from webapp.orders.constants import ORDER_STATUS_CREATED, ORDER_STATUS_WAITING, USER_ROLE_USER
 from webapp.orders.orderservices import (
     get_user_preference_service,
     default_positions,
@@ -41,7 +41,7 @@ log = logging.getLogger(__name__)
 # --------------------------------------------------------------------
 @orders.route("/actionhandler", methods=["POST"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def actionhandler():
     """Handle the buttons of the order overview and of the new-order page.
 

@@ -11,6 +11,7 @@ from webapp import db
 from .constants import ORDER_STATUS_CREATED, ORDER_STATUS_WAITING, USER_ROLE_ADMIN
 from webapp.model.db import UserPreferences, ObservatoryReservation, Observatory
 from webapp.model.db import User, Filterset
+from webapp.model.db import User, ObservationRequest
 from .orderform import telescope_query, filterset_query
 from .coordinates import coordinate_parts, format_coordinates, resolve_coordinates, strip_marker
 
@@ -366,6 +367,47 @@ def calendar_service(year, month, observatory_id=None):
     return (cal, planned_days, approved_days,
             new_moon_days, phase1_moon_days, phase2_moon_days, phase3_moon_days,
             full_moon_days, phase5_moon_days, phase6_moon_days, phase7_moon_days)
+
+
+
+def calendar_day_service(day, observatory_id=None):
+    """Collect the occupancy details of one calendar day.
+
+    Uses the same rule as ``calendar_service``: expired reservations do not
+    count.
+
+    :param day: the ``date`` to look at.
+    :param observatory_id: only look at this observatory; ``None`` looks at
+        all observatories.
+    :return: list of dicts (sorted by observatory name) with the keys
+        ``observatory`` (name), ``owner`` and ``poweruser`` (display names or
+        ``None``), ``objects`` (target names without duplicates and empty
+        entries) and ``remark``.
+    """
+    query = ObservatoryReservation.query.filter(
+        ObservatoryReservation.date >= datetime.combine(day, time.min),
+        ObservatoryReservation.date < datetime.combine(day + timedelta(days=1), time.min),
+    )
+    if observatory_id is not None:
+        query = query.filter(ObservatoryReservation.observatory_id == observatory_id)
+    entries = []
+    for reservation in query.all():
+        if reservation.is_expired():
+            continue
+        order = db.session.get(ObservationRequest, reservation.observation_request_id)
+        if order is None:
+            continue
+        owner = db.session.get(User, order.user_id)
+        poweruser = db.session.get(User, order.request_poweruser_id) if order.request_poweruser_id else None
+        targets = [(pos.target or "").strip() for pos in order.positions]
+        entries.append({
+            "observatory": db.session.get(Observatory, reservation.observatory_id).name,
+            "owner": owner.display_name() if owner else None,
+            "poweruser": poweruser.display_name() if poweruser else None,
+            "objects": list(dict.fromkeys(t for t in targets if t)),
+            "remark": order.remark,
+        })
+    return sorted(entries, key=lambda e: e["observatory"])
 
 
 

@@ -10,7 +10,7 @@ from flask_login import current_user, login_required
 from webapp.main import main  # blueprint object
 from webapp.model.db import Post, User, ObservationRequest, ObservatoryReservation
 from webapp.users.utils import role_required
-from webapp.orders.constants import ORDER_STATUS_LABELS
+from webapp.orders.constants import ORDER_STATUS_LABELS, USER_ROLE_USER
 
 
 # --------------------------------------------------------------------
@@ -18,7 +18,7 @@ from webapp.orders.constants import ORDER_STATUS_LABELS
 # --------------------------------------------------------------------
 @main.route("/user_order_history")
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def user_order_history():
     """Show all orders of the current user, newest first.
 

@@ -15,7 +15,7 @@ from icalendar import Calendar, Event
 from webapp.errors.handlers import error_404
 from webapp.model.db import User, ObservationRequest, ObservationRequestPosition, ObservatoryReservation, Observatory
 from webapp.orders import orders  # blueprint object
-from webapp.orders.constants import ORDER_STATUS_LABELS
+from webapp.orders.constants import ORDER_STATUS_LABELS, USER_ROLE_USER
 from webapp.users.utils import role_required
 from webapp.orders.orderservices import can_edit_order
 
@@ -25,7 +25,7 @@ from webapp.orders.orderservices import can_edit_order
 # --------------------------------------------------------------------
 @orders.route("/orders/<int:order_id>/positions", methods=["GET"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def show_order_positions(order_id):
     """Show an order with all its positions, users, observatory and reservation.
 
@@ -54,7 +54,7 @@ def show_order_positions(order_id):
 # --------------------------------------------------------------------
 @orders.route("/orders/<int:order_id>/reservation.ics", methods=["GET"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def download_reservation_ical(order_id):
     """Download the reservation of an order as iCalendar file.
 

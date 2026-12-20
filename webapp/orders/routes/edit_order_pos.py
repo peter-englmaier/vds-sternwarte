@@ -17,7 +17,7 @@ from webapp.orders.orderform import (
     poweruser_query,
 )
 from webapp.orders.constants import (
-    ORDER_STATUS_LABELS,
+    ORDER_STATUS_LABELS, USER_ROLE_USER,
 )
 from webapp.orders.orderservices import (
     resolve_coordinates_service,
@@ -51,7 +51,7 @@ log = logging.getLogger(__name__)
 # --------------------------------------------------------------------
 @orders.route("/orders/<int:order_id>/edit", methods=["GET", "POST"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def edit_order_pos(order_id):
     """Show and process the form to edit an order and its positions.
 

@@ -13,7 +13,7 @@ from flask_login import current_user, login_required
 
 from webapp.model.db import User, ObservationRequest, ObservatoryReservation
 from webapp.orders import orders  # blueprint object
-from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_CREATED, ORDER_STATUS_REJECTED
+from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_CREATED, ORDER_STATUS_REJECTED, USER_ROLE_USER
 from webapp.orders.orderservices import copy_order_service, delete_order_service
 from webapp.users.utils import role_required
 from webapp.orders.feedbackservice import copy_due_feedback
@@ -26,7 +26,7 @@ from webapp import db
 # --------------------------------------------------------------------
 @orders.route("/orders", methods=["GET"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def show_orders():
     """Show the orders of the current user.
 
@@ -70,7 +70,7 @@ def show_orders():
 # --------------------------------------------------------------------
 @orders.route("/orders/<int:order_id>/copy_order", methods=["POST"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def copy_order(order_id):
     """Copy an order of the current user.
 
@@ -93,7 +93,7 @@ def copy_order(order_id):
 # --------------------------------------------------------------------
 @orders.route("/orders/<int:order_id>/delete_order", methods=["POST"])
 @login_required
-@role_required("user")
+@role_required(USER_ROLE_USER)
 def delete_order(order_id):
     """Delete an order of the current user.
 
