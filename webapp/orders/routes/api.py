@@ -181,8 +181,10 @@ def get_astronomical_night():
     flask.Response
         JSON ``{"start": "HH:MM", "end": "HH:MM", "start_date": ...,
         "end_date": ..., "timezone": ..., "utc_offset": ..., "browser_time": ...,
-        "duration": "H:MM"}`` in the time zone of the browser (cookie ``tz``),
-        otherwise in the local time of the site (derived from the coordinates).
+        "duration": "H:MM", "start_utc": ..., "end_utc": ...}`` in the time zone
+        of the browser (cookie ``tz``), otherwise in the local time of the site
+        (derived from the coordinates). ``start_utc``/``end_utc`` are the same
+        moments as ISO 8601 in UTC, for calculations in the browser.
         ``start``/``end`` are ``null`` if the sun does not reach -18°
         (polar day or night).
         If the site has no valid coordinates, the JSON is
@@ -206,6 +208,8 @@ def get_astronomical_night():
     end = _round_to_minute(end) if end else None
     # Dauer aus den UTC-Zeiten, damit eine Zeitumstellung in der Nacht nicht stört
     duration = _format_duration(end - start) if start and end else None
+    start_utc = start.isoformat() if start else None
+    end_utc = end.isoformat() if end else None
     start = start.astimezone(tz) if start else None
     end = end.astimezone(tz) if end else None
     offset_of = start or end or datetime.combine(night_date, datetime.min.time(), tzinfo=tz)
@@ -218,6 +222,8 @@ def get_astronomical_night():
         utc_offset=_format_utc_offset(offset_of.utcoffset()),
         browser_time=browser_time,
         duration=duration,
+        start_utc=start_utc,
+        end_utc=end_utc,
         site=site.name,
     )
 
@@ -428,8 +434,9 @@ def get_target_visibility():
         * ``above``: list of ``{"start", "end"}`` above the minimum altitude;
           ``start``/``end`` is ``null`` if the span begins before or ends
           after local noon,
-        * ``usable``: ``{"start", "end", "duration"}`` above the minimum
-          altitude within the astronomical night, or ``null``,
+        * ``usable``: ``{"start", "end", "duration", "start_utc", "end_utc"}``
+          above the minimum altitude within the astronomical night, or
+          ``null``; ``start_utc``/``end_utc`` as ISO 8601 in UTC,
         * ``max_altitude`` and ``max_time``: highest altitude in the night
           (without a night: within the day),
         * ``timezone``, ``utc_offset`` and ``browser_time`` (``true`` if the
@@ -461,7 +468,8 @@ def get_target_visibility():
     usable = None
     if result.usable:
         start, end = _round_to_minute(result.usable.start), _round_to_minute(result.usable.end)
-        usable = {"start": local(start), "end": local(end), "duration": _format_duration(end - start)}
+        usable = {"start": local(start), "end": local(end), "duration": _format_duration(end - start),
+                  "start_utc": start.isoformat(), "end_utc": end.isoformat()}
     return jsonify(
         min_altitude=round(MIN_TARGET_ALTITUDE_DEG),
         above=[

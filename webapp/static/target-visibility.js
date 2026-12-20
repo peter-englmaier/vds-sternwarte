@@ -5,6 +5,9 @@
 // Element .target-visibility des Blocks; dessen data-url nennt den Endpunkt.
 // Andere Skripte melden geänderte Koordinaten mit dem Ereignis "coordinates-changed"
 // am Block (z. B. target-autocomplete.js).
+// Den Beobachtungszeitraum legt das Skript am Block ab (data-window-start/-end in ms seit
+// 1970, data-window-none="1" ohne Zeitraum in der Nacht) und meldet jede Änderung mit
+// "visibility-change" am Block (exposure-times.js).
 (function () {
   const DELAY_MS = 400;
   const dateInput = document.querySelector('input[name="head-request_date"]');
@@ -64,6 +67,24 @@
     }));
   }
 
+  // Beobachtungszeitraum am Block ablegen und melden; v: Antwort der API oder null (unbekannt)
+  function setWindow(block, v) {
+    const before = [block.dataset.windowStart, block.dataset.windowEnd, block.dataset.windowNone].join('|');
+    for (const key of ['windowStart', 'windowEnd', 'windowNone']) delete block.dataset[key];
+    if (v && !v.missing_coordinates) {
+      const start = Date.parse(v.usable?.start_utc || '');
+      const end = Date.parse(v.usable?.end_utc || '');
+      if (Number.isFinite(start) && Number.isFinite(end)) {
+        block.dataset.windowStart = String(start);
+        block.dataset.windowEnd = String(end);
+      } else {
+        block.dataset.windowNone = '1';
+      }
+    }
+    const after = [block.dataset.windowStart, block.dataset.windowEnd, block.dataset.windowNone].join('|');
+    if (after !== before) block.dispatchEvent(new Event('visibility-change', { bubbles: true }));
+  }
+
   // Zeitspanne über der Mindesthöhe als Text; offene Enden reichen über Mittag hinaus
   function span(interval) {
     if (!interval.start && !interval.end) return 'ganztägig';
@@ -98,11 +119,13 @@
     if (!coordinates) {
       queries.delete(block);
       show(block, '', false);
+      setWindow(block, null);
       return;
     }
     if (!dateInput?.value || !observatory?.value) {
       queries.delete(block);
       show(block, 'Für den Zeitraum über 30° bitte Observatorium und Datum wählen.', false);
+      setWindow(block, null);
       return;
     }
     const query = new URLSearchParams({
@@ -121,11 +144,13 @@
         if (queries.get(block) !== query) return;  // inzwischen geändert
         const [text, warning] = describe(v);
         show(block, text, warning, query);
+        setWindow(block, v);
       })
       .catch(() => {
         if (queries.get(block) !== query) return;
         queries.delete(block);
         show(block, 'Zeitraum über 30° konnte nicht berechnet werden.', true);
+        setWindow(block, null);
       });
   }
 

@@ -6,6 +6,6 @@ if len(sys.argv) < 2:
             python -m datamigrations <migration> [Optionen der Migration]
         Example:
             python -m datamigrations add_observatory_reservations
-            python -m datamigrations import_openngc --write
+            python -m datamigrations objectlist.import_objectlist --write
         """)
     exit(1)

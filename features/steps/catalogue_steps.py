@@ -260,6 +260,194 @@ def block_total_shows(context, text):
     WebDriverWait(context.driver, 5).until(lambda _: el.is_displayed() and el.text == text)
 
 
+# erwartete Farbe und Tooltip-Anfang der Gesamtzeit je Stufe (exposure-times.js)
+TOTAL_LEVELS = {
+    'ok': (None, None),
+    'warn': ('text-warning-emphasis', 'Gesamtzeit > 90% der Nacht'),
+    'danger': ('text-danger', 'Gesamtzeit >= Nacht'),
+}
+# erwartete Farbe und Tooltip-Anfang der Blöcke je Stufe
+BLOCK_LEVELS = {
+    'ok': (None, None),
+    'warn': ('text-warning-emphasis', 'Block endet in den letzten 10 %'),
+    'danger': ('text-danger', 'Block endet nach dem Beobachtungszeitraum'),
+    'missed': ('text-danger', 'Der Beobachtungszeitraum ist vorbei'),
+}
+
+
+def _assert_level(el, levels, level):
+    """Farbklasse und Tooltip-Anfang eines Elements passen zur Stufe."""
+    css, title = levels[level]
+    classes = el.get_attribute('class').split()
+    tooltip = el.get_attribute('title') or ''
+    for other, _ in levels.values():
+        if other and other != css:
+            assert other not in classes, f'{other} unerwartet: {classes}'
+    if css:
+        assert css in classes, f'{css} fehlt: {classes} ({el.text!r})'
+        assert tooltip.startswith(title), f'Tooltip {tooltip!r}, erwartet {title!r}'
+    else:
+        assert 'Nacht' not in tooltip and 'Beobachtungszeitraum' not in tooltip, \
+            f'Tooltip unerwartet: {tooltip!r} ({el.text!r})'
+
+
+@when(u'I enter images for {percent:d} percent of the astronomical night in the browser')
+def enter_images_for_night_share(context, percent):
+    """Auf Nacht und Filtersets warten, dann Aufnahmen für den Anteil der Nacht eintragen.
+
+    Bilder zu 60 s; die Anzahl wird aufgerundet, bei 4 Filtern also auf 4 Minuten genau.
+    """
+    d = context.driver
+    WebDriverWait(d, 10).until(lambda _: d.find_element(By.ID, 'astro-night').get_attribute('data-night-seconds'))
+    night_seconds = int(d.find_element(By.ID, 'astro-night').get_attribute('data-night-seconds'))
+    block = _first_block(context)
+    WebDriverWait(d, 10).until(lambda _: len(block.find_elements(
+        By.CSS_SELECTOR, 'select.filterset_box option[data-quantity]')) > 0)
+    quantity = int(block.find_element(
+        By.CSS_SELECTOR, 'select.filterset_box option:checked').get_attribute('data-quantity'))
+    count = -(-night_seconds * percent // (100 * 60 * quantity))  # aufrunden
+    for selector, value in (('input[name$="-exposure_count"]', count), ('input[name$="-exposure_time"]', 60)):
+        field = block.find_element(By.CSS_SELECTOR, selector)
+        field.clear()
+        field.send_keys(str(value))
+
+
+def _block(context, number):
+    """Positionsblock Nummer ``number`` (ab 1) im Formular."""
+    blocks = context.driver.find_elements(By.CSS_SELECTOR, '#positions-root .position-block')
+    assert len(blocks) >= number, f'nur {len(blocks)} Blöcke'
+    return blocks[number - 1]
+
+
+@then(u'the order total is marked as "{level}"')
+def order_total_marked(context, level):
+    """Farbe und Tooltip der Antragssumme und des (einzigen) Blocks passen zur Stufe."""
+    line = WebDriverWait(context.driver, 10).until(EC.visibility_of_element_located(
+        (By.CSS_SELECTOR, '#order-total .order-total-time')))
+    _assert_level(line, TOTAL_LEVELS, level)
+    block = _first_block(context)
+    for selector in ('.block-total', '.block-schedule'):
+        _assert_level(block.find_element(By.CSS_SELECTOR, selector), BLOCK_LEVELS, level)
+
+
+@then(u'the schedule of block {number:d} is marked as "{level}"')
+def block_schedule_marked(context, number, level):
+    """Geplanter Zeitraum und Gesamtzeit eines Blocks haben Farbe und Tooltip der Stufe."""
+    block = _block(context, number)
+    schedule = block.find_element(By.CSS_SELECTOR, '.block-schedule')
+    css = BLOCK_LEVELS[level][0]
+    try:
+        WebDriverWait(context.driver, 15).until(lambda _: schedule.is_displayed() and (
+            css in schedule.get_attribute('class').split() if css
+            else not any(c in schedule.get_attribute('class').split()
+                         for c, _ in BLOCK_LEVELS.values() if c)))
+    except Exception:
+        raise AssertionError(f'Block {number}: {schedule.text!r}, Klassen {schedule.get_attribute("class")!r}')
+    for selector in ('.block-total', '.block-schedule'):
+        _assert_level(block.find_element(By.CSS_SELECTOR, selector), BLOCK_LEVELS, level)
+
+
+@when(u'I enter the object "{name}" in block {number:d} in the browser')
+def enter_object_in_block(context, name, number):
+    """Objektnamen eintippen, Feld verlassen und auf den Beobachtungszeitraum warten."""
+    block = _block(context, number)
+    field = block.find_element(By.CSS_SELECTOR, '.target_input')
+    field.clear()
+    field.send_keys(name)
+    field.send_keys(Keys.TAB)
+    WebDriverWait(context.driver, 15).until(lambda _: block.get_attribute('data-window-start')
+                                            and 'Beobachtungszeitraum' in block.text)
+
+
+@when(u'I move block {number:d} up in the browser')
+def move_block_up(context, number):
+    """Block aktivieren und mit dem Pfeil nach oben schieben."""
+    d = context.driver
+    block = _block(context, number)
+    d.execute_script('arguments[0].focus()', block)
+    # per Skript klicken: die Werkzeugleiste liegt nach dem Scrollen außerhalb des Fensters
+    d.execute_script('arguments[0].click()', d.find_element(By.ID, 'move-up'))
+    WebDriverWait(d, 5).until(lambda _: _block(context, number - 1) == block)
+
+
+@then(u'the order total shows "{text}"')
+def order_total_shows(context, text):
+    """Unter den Blöcken steht der Text (Gesamtzeit, Restzeit oder Überschreitung)."""
+    totals = context.driver.find_element(By.ID, 'order-total')
+    try:
+        WebDriverWait(context.driver, 5).until(lambda _: text in totals.text)
+    except Exception:
+        raise AssertionError(f'{text!r} fehlt in {totals.text!r}')
+
+
+@then(u'the planned end is the end of the observation window of block {number:d}')
+def planned_end_is_window_end(context, number):
+    """Ein roter Block belegt die Montierung nur bis zum Ende seines Beobachtungszeitraums."""
+    d = context.driver
+    block = _block(context, number)
+    window_end = int(block.get_attribute('data-window-end'))
+    tz = d.find_element(By.ID, 'astro-night').get_attribute('data-night-tz')
+    expected = d.execute_script(
+        "return new Intl.DateTimeFormat('de-DE', {hour: '2-digit', minute: '2-digit', timeZone: arguments[1] || undefined})"
+        ".format(arguments[0])", window_end, tz)
+    order_total_shows(context, f'Ende geplant {expected}')
+
+
+@then(u'block {second:d} is planned to start when block {first:d} ends')
+def block_starts_after(context, second, first):
+    """Der geplante Beginn eines Blocks ist das geplante Ende des anderen."""
+    def times(number):
+        text = _block(context, number).find_element(By.CSS_SELECTOR, '.block-schedule').text
+        match = re.search(r'geplant (\d{2}:\d{2}) – (\d{2}:\d{2})', text)
+        assert match, f'Block {number}: {text!r}'
+        return match.groups()
+    assert times(second)[0] == times(first)[1], f'{times(first)} / {times(second)}'
+
+
+@when(u'I copy the active block in the browser')
+def copy_active_block(context):
+    """Aktiven Block über die Werkzeugleiste kopieren."""
+    d = context.driver
+    count = len(d.find_elements(By.CSS_SELECTOR, '#positions-root .position-block'))
+    d.find_element(By.ID, 'copy-active').click()
+    WebDriverWait(d, 5).until(lambda _: len(d.find_elements(
+        By.CSS_SELECTOR, '#positions-root .position-block')) == count + 1)
+
+
+@when(u'I choose the telescope "{telescope}" in block {number:d} in the browser')
+def choose_telescope_in_block(context, telescope, number):
+    """Teleskop eines Blocks wählen und warten, bis dessen Filtersets geladen sind."""
+    d = context.driver
+    block = _block(context, number)
+    tel = Telescope.query.filter_by(name=telescope).first()
+    assert tel is not None, f'Telescope "{telescope}" not found'
+    filterset = Filterset.query.filter_by(telescope_id=tel.id).first()
+    d.execute_script("""
+        const select = arguments[0].querySelector('select.telescope_box');
+        select.value = arguments[1];
+        select.dispatchEvent(new Event('change', { bubbles: true }));""", block, str(tel.id))
+    WebDriverWait(d, 10).until(lambda _: block.find_elements(
+        By.CSS_SELECTOR, f'select.filterset_box option[value="{filterset.id}"][data-quantity]'))
+
+
+@when(u'I type "{text}" into the object field of block {number:d} in the browser')
+def type_object_in_block(context, text, number):
+    """Text in das Objektfeld eines Blocks tippen."""
+    field = _block(context, number).find_element(By.CSS_SELECTOR, '.target_input')
+    field.clear()
+    field.send_keys(text)
+
+
+@then(u'the block total of block {number:d} shows "{text}"')
+def block_total_of_block_shows(context, number, text):
+    """Die Gesamtzeit eines Blocks zeigt den Text."""
+    el = _block(context, number).find_element(By.CSS_SELECTOR, '.block-total')
+    try:
+        WebDriverWait(context.driver, 5).until(lambda _: el.is_displayed() and el.text == text)
+    except Exception:
+        raise AssertionError(f'Block {number} zeigt {el.text!r}')
+
+
 @when(u'I reload the Antrag in the browser')
 def reload_antrag(context):
     """Bearbeitungsseite des gespeicherten Antrags neu laden."""

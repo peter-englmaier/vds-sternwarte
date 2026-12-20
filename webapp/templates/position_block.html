@@ -8,7 +8,7 @@
 {#                               ersetzt die Spalte Mosaik der Zeilen (Antrag) #}
 {#   catalogue_search_url     -> Vervollständigung des Objektnamens (target-autocomplete.js) #}
 {#   visibility_url           -> Zeitraum über 30° je Block anzeigen (target-visibility.js) #}
-{#   show_exposure_times      -> Zeit je Zeile und Gesamtzeit je Block (exposure-times.js); #}
+{#   show_exposure_times      -> Zeit je Zeile, Gesamtzeit je Block und des Antrags (exposure-times.js); #}
 {#                               nutzt filterset_quantities {filterset_id: Anzahl Filter} #}
 
 <!-- Block-Toolbar -->
@@ -105,7 +105,8 @@
                     <span data-bs-toggle="tooltip" data-bs-placement="top"
                           title="Auch bei Eingabe von Koordinaten einen Katalogobjektnamen angeben.
 Existiert kein Katalogobjektname, dann benutzerdefinierten Objektnamen angeben.
-Nach beidem kann zukünftig in der Datenbank gesucht werden.">
+Nach beidem kann zukünftig in der Datenbank gesucht werden.
+(*) hinter dem Namen = eigene Koordinaten (weichen vom Katalog ab oder kein Katalogobjekt); wird automatisch gesetzt.">
                       <i class="bi bi-question-circle text-info"></i>
                     </span>
                   </div>
@@ -285,10 +286,16 @@ Nach beidem kann zukünftig in der Datenbank gesucht werden.">
         {% if show_exposure_times %}
         {# Gesamtzeit aller Aufnahmen dieses Blocks; setzt exposure-times.js #}
         <div class="block-total text-end fw-bold mt-2 d-none"></div>
+        {# geplanter Zeitraum des Blocks in der Nacht; setzt exposure-times.js #}
+        <div class="block-schedule text-end small d-none"></div>
         {% endif %}
 
       </div>
     {% endfor %}
 
   </div>
+  {% if show_exposure_times %}
+  {# Gesamtzeit des Antrags (eine Montierung) mit Ablauf der Nacht, Wartezeit und Restzeit; setzt exposure-times.js #}
+  <div id="order-total" class="text-end mt-3"></div>
+  {% endif %}
 </div>

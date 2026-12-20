@@ -254,6 +254,10 @@ window.addEventListener('pageshow', syncRestoredState);
 // Beginn und Ende (Sonne tiefer als -18°) zu Observatorium und Datum,
 // in der Zeitzone des Browsers (Cookie "tz"), sonst in der Ortszeit des Standorts.
 // Fehlen dem Standort die Koordinaten, zeigt die Seite die Warnung der API.
+// An #astro-night stehen Dauer (data-night-seconds), Beginn und Ende in ms seit 1970
+// (data-night-start, data-night-end) und die Zeitzone der Anzeige (data-night-tz); sie
+// fehlen, wenn die Nacht unbekannt ist. Jede Änderung meldet "astro-night-change"
+// (exposure-times.js).
 (function () {
   const cell = document.getElementById('astro-night');
   const text = document.getElementById('astro-night-text');
@@ -262,6 +266,21 @@ window.addEventListener('pageshow', syncRestoredState);
   const observatory = document.getElementById('observatory_select');
   if (!cell || !text || !warning || !dateInput || !observatory) return;
   let lastQuery = null;
+
+  // Nacht (Antwort der API) merken und melden; null vergisst sie
+  function setNight(night) {
+    const start = Date.parse(night?.start_utc || '');
+    const end = Date.parse(night?.end_utc || '');
+    const known = Number.isFinite(start) && Number.isFinite(end) && end > start;
+    for (const key of ['nightSeconds', 'nightStart', 'nightEnd', 'nightTz']) delete cell.dataset[key];
+    if (known) {
+      cell.dataset.nightSeconds = String(Math.round((end - start) / 1000));
+      cell.dataset.nightStart = String(start);
+      cell.dataset.nightEnd = String(end);
+      cell.dataset.nightTz = night.timezone || '';
+    }
+    document.dispatchEvent(new Event('astro-night-change'));
+  }
 
   // Warnung anzeigen bzw. mit leerem Text ausblenden
   function showWarning(message) {
@@ -275,6 +294,7 @@ window.addEventListener('pageshow', syncRestoredState);
       lastQuery = null;
       text.textContent = 'Bitte Observatorium und Datum wählen';
       showWarning(null);
+      setNight(null);
       return;
     }
     const query = new URLSearchParams({ observatory_id: observatory.value, date: dateInput.value }).toString();
@@ -282,10 +302,12 @@ window.addEventListener('pageshow', syncRestoredState);
     lastQuery = query;
     text.textContent = 'wird berechnet …';
     showWarning(null);
+    setNight(null);
     fetch(`${cell.dataset.url}?${query}`)
       .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(night => {
         if (query !== lastQuery) return;  // inzwischen neue Auswahl
+        setNight(night.missing_coordinates ? null : night);
         if (night.missing_coordinates) {
           text.textContent = 'nicht berechenbar';
           showWarning(night.warning);
@@ -321,6 +343,9 @@ window.addEventListener('pageshow', syncRestoredState);
 <script src="{{ url_for('static', filename='edit-pos.js') }}"></script>
 <script src="{{ url_for('static', filename='target-autocomplete.js') }}"></script>
 <script src="{{ url_for('static', filename='target-visibility.js') }}"></script>
+{# Ablauf der Nacht: Berechnung und Anzeige (auch für andere Ansichten), dann das Formular #}
+<script src="{{ url_for('static', filename='schedule.js') }}"></script>
+<script src="{{ url_for('static', filename='schedule-view.js') }}"></script>
 <script src="{{ url_for('static', filename='exposure-times.js') }}"></script>
 
 {% endblock content %}

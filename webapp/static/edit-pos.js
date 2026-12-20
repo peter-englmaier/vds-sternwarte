@@ -135,6 +135,8 @@ function clearBlockInputs(block) {
     else i.value = '';
   });
   block.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+  // Beobachtungszeitraum des kopierten Blocks vergessen (target-visibility.js)
+  for (const key of ['windowStart', 'windowEnd', 'windowNone']) delete block.dataset[key];
 }
 
 /* ===================== Move / Copy / Delete ===================== */
