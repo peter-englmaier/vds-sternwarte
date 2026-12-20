@@ -21,6 +21,16 @@
                 event.detail.headers["X-CSRFToken"] = token.content;
             }
         });
+        // Zeitzone des Browsers (z. B. "Europe/Berlin") für den Server ins Cookie "tz";
+        // der Server rechnet angezeigte Zeiten damit um
+        (function () {
+            var tz;
+            try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return; }
+            if (!tz || !/^[A-Za-z0-9_+\-\/]+$/.test(tz)) return;
+            if (document.cookie.split("; ").indexOf("tz=" + tz) !== -1) return;
+            document.cookie = "tz=" + tz + "; path=/; max-age=31536000; SameSite=Lax"
+                + (location.protocol === "https:" ? "; Secure" : "");
+        })();
 
         // Date picker: tell the server which date is selected right now, so that it
         // opens in that month and highlights the day. The URL of the "Kalender" button

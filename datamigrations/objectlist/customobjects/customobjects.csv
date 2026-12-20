@@ -1,0 +1,11 @@
+Name;Type;RA;Dec;Const;MajAx;MinAx;PosAng;B-Mag;V-Mag;J-Mag;H-Mag;K-Mag;SurfBr;Hubble;Pax;Pm-RA;Pm-Dec;RadVel;Redshift;Cstar U-Mag;Cstar B-Mag;Cstar V-Mag;M;NGC;IC;Cstar Names;Identifiers;Common names;NED notes;OpenNGC notes;Sources
+LMC;G;05:23:34.5;-69:45:22;Dor;646.00;550.00;170;;;;;;;;;;;;;;;;;;;;Grosse Magellansche Wolke,Large Magellanic Cloud,PGC 17223;Large Magellanic Cloud, ESO 56-115;;Quelle: OpenNGC ESO056-115;
+SMC;G;00:52:44.78;-72:49:43.0;Tuc;299.92;179.89;45;;;;;;;;;;;;;;;;;;;;Kleine Magellansche Wolke,Small Magellanic Cloud,PGC 003085;Small Magellanic Cloud, NGC 292;;Quelle: OpenNGC NGC0292;
+LMC N 11;HII;04:56:30;-66:26:40;;26.00;23.00;150;;;;;;;;;;;;;;;;;;;;LHA 120-N 11,DEM L 34;bei NGC 1760, 1763, 1769, 1773;;Quelle: Bica+ 2008 (VizieR J/MNRAS/389/678);
+LMC N 44;HII;05:22:08;-67:56:15;;23.00;16.00;;;;;;;;;;;;;;;;;;;;;LHA 120-N 44;;;Quelle: Bica+ 2008 (VizieR J/MNRAS/389/678);
+LMC N 59;HII;05:35:27;-67:32:58;;9.00;9.00;;;;;;;;;;;;;;;;;;;;;LHA 120-N 59,DEM L 241;;;Quelle: Bica+ 2008 (VizieR J/MNRAS/389/678);
+LMC N 70;HII;05:43:25;-67:51:12;;7.80;7.30;;;;;;;;;;;;;;;;;;;;;LHA 120-N 70,DEM L 301;;;Quelle: Bica+ 2008 (VizieR J/MNRAS/389/678);
+LMC N 79;HII;04:50:47;-69:23:52;;19.00;15.00;;;;;;;;;;;;;;;;;;;;;LHA 120-N 79;;;Quelle: Bica+ 2008 (VizieR J/MNRAS/389/678);
+LMC N 180;HII;05:49:13;-70:06:23;;14.00;7.00;;;;;;;;;;;;;;;;;;;;;LHA 120-N 180;;;Quelle: Bica+ 2008 (VizieR J/MNRAS/389/678);
+SMC N 66;HII;00:59:05;-72:10:37;;8.50;8.50;;;;;;;;;;;;;;;;;;;;;LHA 115-N 66;bei NGC 346;;Quelle: Bica+ 2008 (VizieR J/MNRAS/389/678);
+SMC N 90;HII;01:29:26;-73:33:23;;3.20;2.90;;;;;;;;;;;;;;;;;;;;;LHA 115-N 90,DEM S 166;bei NGC 602;;Quelle: Bica+ 2008 (VizieR J/MNRAS/389/678);

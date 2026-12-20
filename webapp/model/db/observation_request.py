@@ -3,6 +3,8 @@ from typing import Optional
 from sqlalchemy import Time
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from webapp import db
+from webapp.orders.constants import COORDINATE_SOURCE_USER
+from webapp.orders.coordinates import format_coordinates, target_with_marker
 
 
 # ---------------------------------------------------------------
@@ -100,8 +102,30 @@ class ObservationRequestPosition(db.Model):
     # Nummer des Mosaik-Panels (nur bei Mosaik)
     mosaic_panel: Mapped[Optional[int]] = mapped_column(db.Integer, nullable=True)
 
+    # Koordinaten J2000 in Grad, wie im Objektkatalog; ersetzen künftig
+    # target_coordinates und ra_h … dec_s. Ohne bekannte Koordinaten NULL.
+    ra_deg: Mapped[Optional[float]] = mapped_column(db.Float, nullable=True)
+    dec_deg: Mapped[Optional[float]] = mapped_column(db.Float, nullable=True)
+    # Herkunft der Koordinaten: COORDINATE_SOURCE_* (orders/constants.py); ohne Koordinaten NULL
+    coordinate_source: Mapped[Optional[str]] = mapped_column(db.String(20), nullable=True)
+
     telescope = relationship('Telescope', backref='observation_request_position')
     filterset = relationship('Filterset', backref='observation_request_position')
+
+    @property
+    def has_own_coordinates(self):
+        """Tell whether the coordinates were entered or changed by the requester."""
+        return self.coordinate_source == COORDINATE_SOURCE_USER
+
+    @property
+    def target_label(self):
+        """Object name for display; ``" (*)"`` marks own coordinates."""
+        return target_with_marker(self.target, self.has_own_coordinates)
+
+    @property
+    def coordinates_text(self):
+        """Coordinates as ``"HH:MM:SS.ss ±DD:MM:SS.ss"``; older rows fall back to ``target_coordinates``."""
+        return format_coordinates(self.ra_deg, self.dec_deg) or (self.target_coordinates or '')
 
 
 class ObservationRequestLog(db.Model):

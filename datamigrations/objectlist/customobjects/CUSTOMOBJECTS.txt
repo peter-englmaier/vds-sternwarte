@@ -1,0 +1,20 @@
+Eigene Objekte: Ergänzungen zum Objektkatalog, die OpenNGC nicht enthält.
+Import: python -m datamigrations objectlist.import_objectlist --only=customobjects --write
+(siehe datamigrations/README.md).
+
+Datei customobjects.csv, von Hand gepflegt, Format wie OpenNGC (Trennzeichen ";").
+Ausgewertet werden die Spalten Name, Type (OpenNGC-Kürzel), RA, Dec (J2000),
+Identifiers (weitere Namen, durch Komma getrennt) und Common names (Langname).
+Die Quelle jeder Zeile steht in der Spalte "OpenNGC notes".
+
+Hinweis zu Namen: kein "ß" verwenden ("Grosse" statt "Große"), sonst findet die
+Suche den Namen nicht (die Datenbank wandelt "ß" nicht in Großbuchstaben um).
+
+Quellen (VizieR-Daten abgerufen am 19.12.2026 über den Spiegel in Harvard,
+vizier.cfa.harvard.edu, CDS Straßburg war nicht erreichbar):
+
+* LMC und SMC: OpenNGC ESO056-115 bzw. NGC0292 (Mattia Verga, CC-BY-SA-4.0),
+  dieselben Werte wie im OpenNGC-Import; hier nur unter den gesuchten Namen.
+* Henize-Nebel (LMC N …, SMC N …): Bica et al. 2008, MNRAS 389, 678,
+  "Catalogue of extended objects in Magellanic Clouds", VizieR J/MNRAS/389/678,
+  doi:10.26093/cds/vizier.73890678 (Position, Achsen; Typ als H-II-Region).

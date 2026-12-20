@@ -1,8 +1,8 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, IntegerField, SubmitField, FieldList, FormField, SelectField, BooleanField
+from wtforms import StringField, IntegerField, FloatField, SubmitField, FieldList, FormField, SelectField, BooleanField
 from wtforms.fields.datetime import DateField, TimeField
 from wtforms.fields.simple import HiddenField, TextAreaField
-from wtforms.validators import DataRequired, InputRequired, NumberRange, ValidationError
+from wtforms.validators import DataRequired, InputRequired, NumberRange, Optional, ValidationError
 from datetime import date
 from .constants import REQUEST_CHOICES
 
@@ -119,10 +119,25 @@ class ObservationRequestPositionForm(FlaskForm):
     target_objecttype = SelectField('Objekttyp', choices=[], validators=[DataRequired()])
     target_coordinates = StringField('Target_coordinates')
     target_coordinates_lock = BooleanField('target_coordinates_lock')
+    # target_coordinates zerlegt; nur zur Anzeige in den Koordinatenfeldern des Blocks
+    # (position_block.html). Gespeichert wird aus target_coordinates (save_positions_service).
+    ra_h = IntegerField('ra_h', validators=[Optional()])
+    ra_m = IntegerField('ra_m', validators=[Optional()])
+    ra_s = FloatField('ra_s', validators=[Optional()])
+    dec_sign = StringField('dec_sign', validators=[Optional()])
+    dec_d = IntegerField('dec_d', validators=[Optional()])
+    dec_m = IntegerField('dec_m', validators=[Optional()])
+    dec_s = FloatField('dec_s', validators=[Optional()])
+    # Herkunft der gespeicherten Koordinaten (COORDINATE_SOURCE_*); nur zur Anzeige des
+    # Hakens "Eigene Koordinaten", wird nicht gerendert. save_positions_service bestimmt
+    # die Herkunft beim Speichern selbst.
+    coordinate_source = StringField('coordinate_source', validators=[Optional()])
     exposure_starttime = TimeField('exposure_starttime', format='%H:%M')
     exposure_count  = IntegerField('Menge', validators=[InputRequired(), NumberRange(min=1)])
     exposure_time   = IntegerField('exposure_time', validators=[InputRequired(), NumberRange(min=1)])
     mosaic = BooleanField('Mosaik')
+    # Panelnummer gilt für den ganzen Block; > 0 macht den Block zum Mosaik
+    mosaic_panel = IntegerField('Panel', validators=[Optional(), NumberRange(min=1, max=999)])
     exposure_gain   = IntegerField('exposure_gain', validators=[InputRequired(), NumberRange(min=0)])
     exposure_offset = IntegerField('exposure_offset', validators=[InputRequired(), NumberRange(min=0)])
     exposure_focus  = IntegerField('exposure_focus', validators=[InputRequired(), NumberRange(min=0)])

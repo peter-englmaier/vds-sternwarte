@@ -1,33 +1,45 @@
-# Import des OpenNGC-Katalogs in die Tabellen catalogue und catalogue_meta
+# Import der Objektlisten in die Tabellen catalogue und catalogue_meta
 #
-#   python -m datamigrations import_openngc
+#   python -m datamigrations objectlist.import_objectlist            # Probelauf
+#   python -m datamigrations objectlist.import_objectlist --write    # importieren
 #
-# Quelle: OpenNGC von Mattia Verga, https://github.com/mattiaverga/OpenNGC,
-# Lizenz CC-BY-SA-4.0. Die Dateien liegen unverändert (gzip) in
-# datamigrations/openngc/, siehe OPENNGC.txt.
+# Objektlisten (je ein Katalog in catalogue_meta, siehe SOURCES), alle im Format
+# von OpenNGC (gleiche Spalten, Trennzeichen ";"):
+#
+#   openngc        OpenNGC von Mattia Verga, https://github.com/mattiaverga/OpenNGC,
+#                  Lizenz CC-BY-SA-4.0. Dateien unverändert (gzip) in openngc/,
+#                  siehe OPENNGC.txt.
+#   customobjects  Eigene Objekte, die OpenNGC nicht kennt (z. B. LMC, SMC und
+#                  Henize-Nebel), von Hand gepflegt in customobjects/customobjects.csv,
+#                  siehe CUSTOMOBJECTS.txt.
 #
 # Was importiert wird:
-#   * jedes NGC-, IC- und Zusatzobjekt unter seinem Namen ohne führende Nullen
-#     ("NGC0224" -> "NGC 224"), damit die Suche "NGC224" oder "NGC 224" findet
+#   * jedes Objekt unter seinem Namen ohne führende Nullen ("NGC0224" -> "NGC 224"),
+#     damit die Suche "NGC224" oder "NGC 224" findet
 #   * Messier-Nummern als eigene Zeilen mit den Koordinaten des Objekts
 #     ("M 31" -> Koordinaten von NGC 224)
 #   * Doppeleinträge (Typ "Dup") mit den Koordinaten des Hauptobjekts
-#   * nützliche Querverweise (Caldwell, Collinder, LBN, UGC) als weitere Zeilen
+#   * weitere Namen aus der Spalte "Identifiers" als eigene Zeilen: bei OpenNGC
+#     nur nützliche Querverweise (Caldwell, Collinder, LBN, UGC), bei den eigenen
+#     Objekten alle
 #
 # Der Objekttyp (catalogue.type) verweist auf object_types.id. Fehlende
 # Rubriken aus OBJECT_TYPES werden in object_types angelegt, auch die eigenen
 # Typen, die OpenNGC nicht kennt (Komet, Kleinplanet, Kalibrierung …).
 #
-# Das Skript kann erneut ausgeführt werden: die Zeilen des Katalogs "OpenNGC"
-# werden dann gelöscht und neu angelegt. Namen, die schon ein anderer Katalog
-# belegt, werden übersprungen.
+# Das Skript kann erneut ausgeführt werden: die Zeilen der gewählten Kataloge
+# werden dann gelöscht und neu angelegt, in der Reihenfolge von SOURCES. Namen,
+# die schon ein anderer Katalog belegt, werden übersprungen; OpenNGC hat damit
+# Vorrang vor den eigenen Objekten.
 #
 # Optionen:
 # Ohne --write ist jeder Aufruf ein Probelauf: alles wird geprüft und die
 # Statistik ausgegeben, aber nichts gespeichert.
 #
 #   --write    Änderungen wirklich speichern
-#   --remove-ngc     den Katalog "OpenNGC" entfernen (Einträge und Metadaten)
+#   --only=<liste>   nur diese Objektliste bearbeiten (openngc, customobjects);
+#                    mehrfach erlaubt, ohne die Option alle
+#   --remove   die gewählten Kataloge entfernen (Einträge und Metadaten)
 #   --remove-types   die Rubriken löschen, die das Skript anlegt (OBJECT_TYPES
 #                    und "Sonstiges", auch in anderer Schreibweise), auch wenn
 #                    Anträge sie verwenden; von Hand angelegte bleiben. Kein
@@ -40,7 +52,7 @@
 #   --yes      Sicherheitsabfrage überspringen (nicht interaktiv); gefragt wird
 #              bei --remove-types und den --wipe-Optionen
 #   Die --remove- und --wipe-Optionen lassen sich kombinieren (Reihenfolge:
-#   Katalog, Tabellen, Rubriken). Sie entfernen nur und importieren nicht.
+#   Kataloge, Tabellen, Rubriken). Sie entfernen nur und importieren nicht.
 #
 # Absicherungen (siehe datamigrations/README.md):
 #   * Abbruch mit Hinweis, wenn Tabellen fehlen (Schema nicht aktuell)
@@ -67,19 +79,47 @@ from sqlalchemy import func, inspect, text
 from webapp import create_app, db
 from webapp.model.db import Catalogue, CatalogueMeta, ObjectTypes, ObservationRequestPosition
 
-DATA = Path(__file__).resolve().parent / "openngc"
-FILES = [DATA / "openngc-ngc.csv.gz", DATA / "openngc-addendum.csv.gz"]
+HERE = Path(__file__).resolve().parent
 
-META = {
-    "name": "OpenNGC",
-    "author": "Mattia Verga",
-    "source": "https://github.com/mattiaverga/OpenNGC",
-    "description": "NGC, IC und Ergänzungen mit Messier-Nummern und Querverweisen",
-    "version": 20260501,
-    "license": "CC-BY-SA-4.0",
-    "maintainer": "Mattia Verga",
-    "equinoxes": "J2000",
+# Querverweise aus der Spalte "Identifiers", die bei OpenNGC als eigene Zeile angelegt werden
+ALIAS_PREFIXES = {"C", "CL", "LBN", "UGC", "UGCA"}
+
+# Objektlisten in Importreihenfolge. files: CSV-Dateien im OpenNGC-Format (.gz oder
+# unkomprimiert); alias_prefixes: Kürzel der weiteren Namen aus "Identifiers", die
+# eine eigene Zeile bekommen (None: alle); meta: Zeile in catalogue_meta.
+SOURCES = {
+    "openngc": SimpleNamespace(
+        files=[HERE / "openngc" / "openngc-ngc.csv.gz", HERE / "openngc" / "openngc-addendum.csv.gz"],
+        alias_prefixes=ALIAS_PREFIXES,
+        meta={
+            "name": "OpenNGC",
+            "author": "Mattia Verga",
+            "source": "https://github.com/mattiaverga/OpenNGC",
+            "description": "NGC, IC und Ergänzungen mit Messier-Nummern und Querverweisen",
+            "version": 20260501,
+            "license": "CC-BY-SA-4.0",
+            "maintainer": "Mattia Verga",
+            "equinoxes": "J2000",
+        },
+    ),
+    "customobjects": SimpleNamespace(
+        files=[HERE / "customobjects" / "customobjects.csv"],
+        alias_prefixes=None,
+        meta={
+            "name": "Eigene Objekte",
+            "author": "VdS-Remotesternwarten",
+            "source": "datamigrations/objectlist/customobjects/customobjects.csv",
+            "description": "Ergänzungen zu OpenNGC, z. B. LMC, SMC und Henize-Nebel",
+            "version": 20261219,
+            "license": "Quellen je Zeile, siehe CUSTOMOBJECTS.txt",
+            "maintainer": "VdS-Remotesternwarten",
+            "equinoxes": "J2000",
+        },
+    ),
 }
+
+# Spalten, die jede Datei haben muss
+REQUIRED_COLUMNS = {"Name", "Type", "RA", "Dec", "M", "NGC", "IC", "Identifiers", "Common names"}
 
 # Rubriken für object_types: (Kürzel, englisch, deutsch, Quelle). Quelle "OpenNGC"
 # sind die Typen des Katalogs (Spalte "Type"), "eigene" sind Typen, die OpenNGC nicht
@@ -126,8 +166,6 @@ PREFIX_DISPLAY = {
     "NGC": "NGC", "IC": "IC", "M": "M", "B": "B", "C": "C", "CL": "Cl", "ESO": "ESO",
     "MEL": "Mel", "LBN": "LBN", "UGC": "UGC", "UGCA": "UGCA",
 }
-# Querverweise aus der Spalte "Identifiers", die als eigene Zeile angelegt werden
-ALIAS_PREFIXES = {"C", "CL", "LBN", "UGC", "UGCA"}
 
 NAME_LENGTH = 30        # catalogue.name
 LONG_NAME_LENGTH = 100  # catalogue.long_name
@@ -136,7 +174,9 @@ LONG_NAME_LENGTH = 100  # catalogue.long_name
 REQUIRED_TABLES = ("catalogue_meta", "catalogue", "object_types")
 # Ab diesem Anteil von Namen, die andere Kataloge belegen, wird gewarnt
 SKIP_WARN_SHARE = 0.10
-# Bezeichnung für --wipe-listed-types: nur die Rubriken aus OBJECT_TYPES (und FALLBACK_TYPE)
+# Bis zu so vielen Namen werden in der Statistik einzeln genannt
+NAME_LIST_LIMIT = 30
+# Bezeichnung für --remove-types: nur die Rubriken aus OBJECT_TYPES (und FALLBACK_TYPE)
 LISTED_TYPES = "object_types (aus OBJECT_TYPES)"
 # Option -> Tabelle, die sie leert; in dieser Reihenfolge (catalogue vor catalogue_meta,
 # die Rubriken des Skripts zuletzt)
@@ -146,11 +186,13 @@ WIPE_OPTIONS = {
     "--wipe-object-types": "object_types",
     "--remove-types": LISTED_TYPES,
 }
-OPTIONS = {"--write", "--remove-ngc", "--yes", *WIPE_OPTIONS}
+OPTIONS = {"--write", "--remove", "--yes", *WIPE_OPTIONS}
+ONLY_OPTION = "--only="
 
 
 class ImportAborted(Exception):
     """Abbruch mit einer Meldung für den Benutzer, ohne Traceback."""
+
 
 app = create_app()
 
@@ -202,12 +244,30 @@ def dms_to_deg(value):
     return sign * (d + m / 60 + s / 3600)
 
 
-def read_rows():
-    """Read all rows of the OpenNGC files as dicts."""
+def read_rows(source):
+    """Read all rows of the files of an object list as dicts.
+
+    Values are trimmed; rows without a name are left out.
+
+    :param source: entry of ``SOURCES``.
+    :return: list of dicts, keys are the OpenNGC column names.
+    :raises ImportAborted: if a file is missing or lacks a required column.
+    """
     rows = []
-    for path in FILES:
-        text = gzip.decompress(path.read_bytes()).decode("utf-8")
-        rows.extend(csv.DictReader(io.StringIO(text), delimiter=";"))
+    for path in source.files:
+        if not path.exists():
+            raise ImportAborted(f"Datei fehlt: {path}")
+        data = path.read_bytes()
+        if path.suffix == ".gz":
+            data = gzip.decompress(data)
+        reader = csv.DictReader(io.StringIO(data.decode("utf-8")), delimiter=";")
+        missing = REQUIRED_COLUMNS - set(reader.fieldnames or [])
+        if missing:
+            raise ImportAborted(f"Spalten fehlen in {path.name}: {', '.join(sorted(missing))}")
+        for r in reader:
+            row = {k: (v or "").strip() for k, v in r.items() if k is not None}
+            if row["Name"]:
+                rows.append(row)
     return rows
 
 
@@ -272,21 +332,31 @@ def object_type_ids(stats):
     return ids
 
 
-def build_entries(rows):
-    """Turn OpenNGC rows into catalogue entries.
+def build_entries(rows, alias_prefixes, stats):
+    """Turn rows in OpenNGC format into catalogue entries.
 
+    :param rows: rows from ``read_rows``.
+    :param alias_prefixes: prefixes of the names in "Identifiers" that get their
+        own entry; ``None`` for all names.
+    :param stats: statistics of the catalogue; rows without valid coordinates
+        are counted in ``skipped_coordinates`` and listed in ``no_coordinates``.
     :return: list of dicts with ``name``, ``long_name``, ``type`` (German
         name), ``ra`` and ``dec``; primary names come first, then Messier
-        numbers, duplicates and cross identifiers.
+        numbers, duplicates and further names.
     """
     primaries = {}  # search key -> entry
     for r in rows:
         if r["Type"] in SKIP_TYPES or r["Type"] == "Dup":
             continue
-        ra, dec = hms_to_deg(r["RA"]), dms_to_deg(r["Dec"])
-        if ra is None or dec is None:
-            continue
         name = display_name(r["Name"])
+        try:
+            ra, dec = hms_to_deg(r["RA"]), dms_to_deg(r["Dec"])
+        except ValueError:
+            ra = dec = None
+        if ra is None or dec is None:
+            stats["skipped_coordinates"] += 1
+            stats.no_coordinates.append(name)
+            continue
         primaries[search_key(name)] = {
             "name": name,
             "long_name": r["Common names"] or None,
@@ -319,9 +389,9 @@ def build_entries(rows):
             continue
         if r["M"]:
             messier.append(alias(first_ref("M ", r["M"]), entry))
-        for identifier in (r["Identifiers"] or "").split(","):
+        for identifier in r["Identifiers"].split(","):
             identifier = identifier.strip()
-            if prefix_of(identifier) in ALIAS_PREFIXES:
+            if identifier and (alias_prefixes is None or prefix_of(identifier) in alias_prefixes):
                 cross.append(alias(display_name(identifier), entry))
 
     return list(primaries.values()) + messier + duplicates + cross
@@ -340,7 +410,7 @@ def wipe_tables(tables, stats, delete=True):
     :param tables: table names in ``WIPE_OPTIONS`` order.
     :param stats: statistics; fills ``stats.wiped`` and warnings.
     :param delete: ``False`` to count only.
-    Call after ``remove_ngc``, so that its entries no longer count.
+    Call after ``remove_catalogue``, so that its entries no longer count.
     :raises ImportAborted: if ``catalogue`` would keep rows that need the other tables.
     """
     if "object_types" in tables and LISTED_TYPES in tables:
@@ -355,7 +425,8 @@ def wipe_tables(tables, stats, delete=True):
         if rows:
             users = ", ".join(f"„{name}“ ({count})" for name, count in rows)
             raise ImportAborted(f"Katalogeinträge verweisen auf diese Rubriken: {users}; den Katalog "
-                                "mit entfernen (--remove-ngc bzw. --wipe-catalogue ergänzen)")
+                                "mit entfernen (--remove ohne bzw. mit passendem --only, "
+                                "oder --wipe-catalogue ergänzen)")
     if listed and delete:
         keys = {type_key(t.Objecttype) for t in listed}
         rows = (db.session.query(ObservationRequestPosition.target_objecttype,
@@ -409,9 +480,9 @@ def confirm_wipe(options, stats):
     """
     if options.yes:
         return
-    parts = [f"{table} ({count} Zeilen)" for table, count in stats.wiped.items()]
-    if stats["deleted"]:
-        parts.insert(0, f"Katalog {META['name']} ({stats['deleted']} Einträge)")
+    parts = [f"Katalog {SOURCES[key].meta['name']} ({part['deleted']} Einträge)"
+             for key, part in stats.catalogues.items() if part["deleted"]]
+    parts += [f"{table} ({count} Zeilen)" for table, count in stats.wiped.items()]
     summary = ", ".join(parts)
     if not sys.stdin.isatty():
         raise ImportAborted(f"Löschen von {summary} braucht eine Bestätigung: interaktiv "
@@ -424,44 +495,59 @@ def confirm_wipe(options, stats):
 def parse_options(args):
     """Return the options given after the script name.
 
-    :return: namespace with ``dry_run``, ``remove_ngc``, ``yes`` and ``wipe``
-        (list of table names in ``WIPE_OPTIONS`` order, incl. ``LISTED_TYPES``
-        for ``--remove-types``).
-    :raises ImportAborted: for an unknown option.
+    :return: namespace with ``dry_run``, ``remove``, ``yes``, ``sources``
+        (keys of ``SOURCES`` in import order) and ``wipe`` (list of table names
+        in ``WIPE_OPTIONS`` order, incl. ``LISTED_TYPES`` for ``--remove-types``).
+    :raises ImportAborted: for an unknown option or object list.
     """
-    unknown = sorted(set(args) - OPTIONS)
+    only = [a[len(ONLY_OPTION):] for a in args if a.startswith(ONLY_OPTION)]
+    unknown = sorted(a for a in set(args) - OPTIONS if not a.startswith(ONLY_OPTION))
     if unknown:
-        raise ImportAborted(f"Unbekannte Option {', '.join(unknown)}; erlaubt: {', '.join(sorted(OPTIONS))}")
+        raise ImportAborted(f"Unbekannte Option {', '.join(unknown)}; erlaubt: "
+                            f"{', '.join(sorted(OPTIONS))}, {ONLY_OPTION}<liste>")
+    selected = {name.strip() for value in only for name in value.split(",") if name.strip()}
+    unknown_sources = sorted(selected - set(SOURCES))
+    if unknown_sources:
+        raise ImportAborted(f"Unbekannte Objektliste {', '.join(unknown_sources)}; "
+                            f"vorhanden: {', '.join(SOURCES)}")
     return SimpleNamespace(
         dry_run="--write" not in args,  # Probelauf, solange --write fehlt
-        remove_ngc="--remove-ngc" in args,
+        remove="--remove" in args,
         yes="--yes" in args,
+        sources=[key for key in SOURCES if not selected or key in selected],
         wipe=[table for option, table in WIPE_OPTIONS.items() if option in args],
     )
 
 
-def remove_ngc(stats):
-    """Delete the entries and the metadata of the OpenNGC catalogue (in the current transaction)."""
-    meta = CatalogueMeta.query.filter_by(name=META["name"]).first()
+def remove_catalogue(key, stats):
+    """Delete the entries and the metadata of one catalogue (in the current transaction).
+
+    :param key: key of ``SOURCES``.
+    :param stats: overall statistics; the catalogue's numbers go to ``stats.catalogues[key]``.
+    """
+    name = SOURCES[key].meta["name"]
+    part = stats.catalogues[key]
+    meta = CatalogueMeta.query.filter_by(name=name).first()
     if meta is None:
-        stats.warnings.append(f"Kein Katalog „{META['name']}“ vorhanden, nichts zu entfernen")
+        stats.warnings.append(f"Kein Katalog „{name}“ vorhanden, nichts zu entfernen")
         return
     type_names = {t.id: t.Objecttype for t in ObjectTypes.query.all()}
     rows = (db.session.query(Catalogue.type, func.count())
             .filter(Catalogue.catalogue_meta_id == meta.id)
             .group_by(Catalogue.type))
     for type_id, count in rows:
-        stats.removed_per_type[type_names.get(type_id, f"id {type_id}")] += count
-    stats["deleted"] = Catalogue.query.filter_by(catalogue_meta_id=meta.id).delete()
+        part.removed_per_type[type_names.get(type_id, f"id {type_id}")] += count
+    part["deleted"] = Catalogue.query.filter_by(catalogue_meta_id=meta.id).delete()
     db.session.delete(meta)
-    stats["meta_deleted"] = 1
+    part["meta_deleted"] = 1
     db.session.flush()
 
 
 def run_removals(options, stats):
-    """Run ``--remove-ngc`` and then the ``--wipe-…``/``--remove-types`` options."""
-    if options.remove_ngc:
-        remove_ngc(stats)
+    """Run ``--remove`` for the chosen catalogues and then the ``--wipe-…``/``--remove-types`` options."""
+    if options.remove:
+        for key in options.sources:
+            remove_catalogue(key, stats)
     if options.wipe:
         wipe_tables(options.wipe, stats)
 
@@ -506,35 +592,71 @@ def sync_sequences():
     return changed
 
 
-def other_catalogue_names():
-    """Return ``{search key: catalogue name}`` of the entries of all other catalogues."""
+def other_catalogue_names(catalogue_name):
+    """Return ``{search key: catalogue name}`` of the entries of all other catalogues.
+
+    :param catalogue_name: name of the catalogue being imported; its entries are left out.
+    """
     rows = (db.session.query(Catalogue.name, CatalogueMeta.name)
             .join(CatalogueMeta, Catalogue.catalogue_meta_id == CatalogueMeta.id)
-            .filter(CatalogueMeta.name != META["name"]))
+            .filter(CatalogueMeta.name != catalogue_name))
     return {search_key(name): meta_name for name, meta_name in rows}
 
 
-def import_entries(meta, type_ids, stats):
-    """Add the OpenNGC entries to the session and count them in ``stats``."""
-    occupied = other_catalogue_names()
+def prepare_catalogue(key, stats):
+    """Create or update the metadata of a catalogue and delete its old entries.
+
+    :param key: key of ``SOURCES``.
+    :param stats: overall statistics; ``deleted`` goes to ``stats.catalogues[key]``.
+    :return: the ``CatalogueMeta`` row.
+    """
+    values = SOURCES[key].meta
+    meta = CatalogueMeta.query.filter_by(name=values["name"]).first()
+    if meta is None:
+        meta = CatalogueMeta(**values)
+        db.session.add(meta)
+        db.session.flush()
+    else:
+        for field, value in values.items():
+            setattr(meta, field, value)
+        stats.catalogues[key]["deleted"] = Catalogue.query.filter_by(catalogue_meta_id=meta.id).delete()
+    meta.timestamp = datetime.now()
+    return meta
+
+
+def import_entries(key, meta, type_ids, stats):
+    """Add the entries of one object list to the session and count them.
+
+    :param key: key of ``SOURCES``.
+    :param meta: its ``CatalogueMeta`` row.
+    :param type_ids: ``{German type name: object_types.id}`` from ``object_type_ids``.
+    :param stats: overall statistics; numbers go to ``stats.catalogues[key]``,
+        warnings to ``stats.warnings``.
+    """
+    source = SOURCES[key]
+    part = stats.catalogues[key]
+    occupied = other_catalogue_names(meta.name)
     used = set()
-    for entry in build_entries(read_rows()):
-        stats["entries"] += 1
-        key = search_key(entry["name"])
+    for entry in build_entries(read_rows(source), source.alias_prefixes, part):
+        part["entries"] += 1
+        key_ = search_key(entry["name"])
         if len(entry["name"]) > NAME_LENGTH:
-            stats["skipped_too_long"] += 1
+            part["skipped_too_long"] += 1
+            part.skipped_names.append(f"{entry['name']} (Name zu lang)")
             continue
-        if key in occupied:
-            stats.skipped_other[occupied[key]] += 1
+        if key_ in occupied:
+            part.skipped_other[occupied[key_]] += 1
+            part.skipped_names.append(f"{entry['name']} (belegt von „{occupied[key_]}“)")
             continue
-        if key in used:
-            stats["skipped_duplicate"] += 1
+        if key_ in used:
+            part["skipped_duplicate"] += 1
+            part.skipped_names.append(f"{entry['name']} (doppelt)")
             continue
-        used.add(key)
+        used.add(key_)
         long_name = entry["long_name"]
         if long_name and len(long_name) > LONG_NAME_LENGTH:
             long_name = long_name[:LONG_NAME_LENGTH - 1] + "…"
-            stats["long_name_shortened"] += 1
+            part["long_name_shortened"] += 1
         db.session.add(Catalogue(
             catalogue_meta_id=meta.id,
             name=entry["name"],
@@ -543,33 +665,36 @@ def import_entries(meta, type_ids, stats):
             ra=entry["ra"],
             dec=entry["dec"],
         ))
-        stats["imported"] += 1
-        stats.per_type[entry["type"]] += 1
+        part["imported"] += 1
+        part.per_type[entry["type"]] += 1
+        part.imported_names.append(entry["name"])
+    db.session.flush()
 
-    skipped_other = sum(stats.skipped_other.values())
-    if stats["entries"] and skipped_other > SKIP_WARN_SHARE * stats["entries"]:
-        catalogues = ", ".join(f"„{name}“ ({count})" for name, count in stats.skipped_other.most_common())
+    skipped_other = sum(part.skipped_other.values())
+    if part["entries"] and skipped_other > SKIP_WARN_SHARE * part["entries"]:
+        catalogues = ", ".join(f"„{name}“ ({count})" for name, count in part.skipped_other.most_common())
         stats.warnings.append(
-            f"{skipped_other} von {stats['entries']} Namen sind schon von anderen Katalogen belegt: "
-            f"{catalogues}. Stammen diese Einträge aus einem früheren OpenNGC-Import unter anderem "
-            "Namen, den Katalog zuerst entfernen.")
+            f"{meta.name}: {skipped_other} von {part['entries']} Namen sind schon von anderen "
+            f"Katalogen belegt: {catalogues}. Stammen diese Einträge aus einem früheren Import "
+            "unter anderem Namen, den Katalog zuerst entfernen.")
 
 
 def table_counts():
     """Return the row counts of the tables, as seen in the current transaction.
 
-    :return: ``{label: count}`` for ``catalogue`` (all and only OpenNGC),
+    :return: ``{label: count}`` for ``catalogue`` (all and per object list),
         ``catalogue_meta`` and ``object_types``.
     """
-    openngc = (db.session.query(func.count(Catalogue.id))
-               .join(CatalogueMeta, Catalogue.catalogue_meta_id == CatalogueMeta.id)
-               .filter(CatalogueMeta.name == META["name"]).scalar())
-    return {
-        "catalogue": Catalogue.query.count(),
-        f"  davon {META['name']}": openngc,
-        "catalogue_meta": CatalogueMeta.query.count(),
-        "object_types": ObjectTypes.query.count(),
-    }
+    per_catalogue = dict(db.session.query(CatalogueMeta.name, func.count(Catalogue.id))
+                         .join(Catalogue, Catalogue.catalogue_meta_id == CatalogueMeta.id)
+                         .group_by(CatalogueMeta.name).all())
+    counts = {"catalogue": Catalogue.query.count()}
+    for source in SOURCES.values():
+        name = source.meta["name"]
+        counts[f"  davon {name}"] = per_catalogue.get(name, 0)
+    counts["catalogue_meta"] = CatalogueMeta.query.count()
+    counts["object_types"] = ObjectTypes.query.count()
+    return counts
 
 
 def finish(stats, dry_run):
@@ -582,20 +707,43 @@ def finish(stats, dry_run):
         db.session.commit()
 
 
-def new_stats():
-    """Return an empty statistics object (``Counter`` with extra lists)."""
+def new_catalogue_stats():
+    """Return empty statistics of one catalogue (``Counter`` with extra lists)."""
+    part = Counter()
+    part.skipped_other = Counter()
+    part.skipped_names = []
+    part.imported_names = []
+    part.no_coordinates = []
+    part.per_type = Counter()
+    part.removed_per_type = Counter()
+    return part
+
+
+def new_stats(sources=()):
+    """Return an empty statistics object (``Counter`` with extra lists).
+
+    :param sources: keys of ``SOURCES`` that get their own statistics in ``catalogues``.
+    """
     stats = Counter()
     stats.warnings = []
     stats.created_types = []
     stats.sequences = []
-    stats.skipped_other = Counter()
-    stats.per_type = Counter()
-    stats.removed_per_type = Counter()
+    stats.catalogues = {key: new_catalogue_stats() for key in sources}
     stats.types_removed = []
     stats.wiped = {}
     stats.counts_before = {}
     stats.counts_after = {}
     return stats
+
+
+def print_names(names, indent=4):
+    """Print a list of names one per line; nothing if there are more than ``NAME_LIST_LIMIT``.
+
+    The number is printed by the caller in the line above.
+    """
+    if names and len(names) <= NAME_LIST_LIMIT:
+        for name in names:
+            print(f"{' ' * indent}{name}")
 
 
 def print_statistics(stats, mode, seconds):
@@ -607,54 +755,60 @@ def print_statistics(stats, mode, seconds):
         """Print ``label`` and ``value`` in aligned columns."""
         print(f"{' ' * indent}{label + ':':<58}{value}")
 
+    removing = mode.endswith("Entfernen")
     print()
-    print(f"===== OpenNGC {META['version']}: {mode} =====")
+    print(f"===== Objektlisten: {mode} =====")
     if stats.sequences:
         print("ID-Sequenzen nachgezogen:")
         for text_ in stats.sequences:
             print(f"  {text_}")
-    if mode.endswith("Entfernen"):
-        removed = "würden entfernt" if mode.startswith("Probelauf") else "entfernt"
-        if stats["deleted"] or stats["meta_deleted"] or stats.removed_per_type:
-            line(f"Katalog {META['name']}: Einträge {removed}", stats["deleted"], 0)
-            line(f"Katalog {META['name']}: Metadaten {removed}", stats["meta_deleted"], 0)
-            if stats.removed_per_type:
-                print(f"Einträge je Objekttyp ({removed}):")
-                for name, count in stats.removed_per_type.most_common():
-                    print(f"  {count:6d}  {name}")
-        for table, count in stats.wiped.items():
-            line(f"{table}: Zeilen {removed}", count, 0)
-            if table == LISTED_TYPES and stats.types_removed:
-                print(f"    {', '.join(stats.types_removed)}")
-        if not any(t in stats.wiped for t in ("object_types", LISTED_TYPES)):
-            print("Objekttypen bleiben unverändert.")
-    else:
+    if not removing:
         print("Objekttypen:")
         line("vorhanden", stats["types_existing"])
         line("vorhanden in anderer Schreibweise", stats["types_spelling"])
         line("neu angelegt", stats["types_created"])
         if stats.created_types:
             print(f"    {', '.join(stats.created_types)}")
-        print("Katalog:")
-        line("alte OpenNGC-Einträge gelöscht", stats["deleted"])
-        line("Einträge aus OpenNGC", stats["entries"])
-        line("importiert", stats["imported"])
-        line("übersprungen, doppelt", stats["skipped_duplicate"])
-        line("übersprungen, Name zu lang", stats["skipped_too_long"])
-        for name, count in stats.skipped_other.most_common():
+    for key, part in stats.catalogues.items():
+        meta = SOURCES[key].meta
+        print(f"Katalog {meta['name']} ({key}, Version {meta['version']}):")
+        if removing:
+            removed = "würden entfernt" if mode.startswith("Probelauf") else "entfernt"
+            line(f"Einträge {removed}", part["deleted"])
+            line(f"Metadaten {removed}", part["meta_deleted"])
+            for name, count in part.removed_per_type.most_common():
+                print(f"    {count:6d}  {name}")
+            continue
+        line("alte Einträge gelöscht", part["deleted"])
+        line("Namen in den Dateien", part["entries"])
+        line("importiert", part["imported"])
+        print_names(part.imported_names)
+        line("übersprungen, ohne gültige Koordinaten", part["skipped_coordinates"])
+        print_names(part.no_coordinates)
+        line("übersprungen, doppelt", part["skipped_duplicate"])
+        line("übersprungen, Name zu lang", part["skipped_too_long"])
+        for name, count in part.skipped_other.most_common():
             line(f"übersprungen, belegt von „{name}“", count)
-        line("Eigenname gekürzt", stats["long_name_shortened"])
-        if stats.per_type:
-            print("Importierte Einträge je Objekttyp:")
-            for name, count in stats.per_type.most_common():
-                print(f"  {count:6d}  {name}")
+        print_names(part.skipped_names)
+        line("Eigenname gekürzt", part["long_name_shortened"])
+        if part.per_type:
+            print("  Importierte Einträge je Objekttyp:")
+            for name, count in part.per_type.most_common():
+                print(f"    {count:6d}  {name}")
+    if removing:
+        removed = "würden entfernt" if mode.startswith("Probelauf") else "entfernt"
+        for table, count in stats.wiped.items():
+            line(f"{table}: Zeilen {removed}", count, 0)
+            if table == LISTED_TYPES and stats.types_removed:
+                print(f"    {', '.join(stats.types_removed)}")
+        if not any(t in stats.wiped for t in ("object_types", LISTED_TYPES)):
+            print("Objekttypen bleiben unverändert.")
     if stats.counts_before and stats.counts_after:
         after = "nachher (Probelauf)" if mode.startswith("Probelauf") else "nachher"
         print("Zeilen gesamt:")
-        print(f"  {'':<22}{'vorher':>10}{after:>22}{'Delta':>10}")
+        print(f"  {'':<26}{'vorher':>10}{after:>22}")
         for label, before in stats.counts_before.items():
-            now = stats.counts_after.get(label, 0)
-            print(f"  {label:<22}{before:>10}{now:>22}{now - before:>+10}")
+            print(f"  {label:<26}{before:>10}{stats.counts_after.get(label, 0):>22}")
     for warning in stats.warnings:
         print(f"WARNUNG: {warning}")
     print(f"Dauer: {seconds:.1f} s")
@@ -663,7 +817,7 @@ def print_statistics(stats, mode, seconds):
 
 
 def upgrade():
-    """Import the OpenNGC catalogue, or remove (``--remove-…``, ``--wipe-…``).
+    """Import the object lists, or remove (``--remove``, ``--remove-types``, ``--wipe-…``).
 
     Without ``--write`` the transaction is rolled back at the end (dry run), so
     the run only shows its statistics. Everything runs in one transaction; on an error
@@ -675,15 +829,18 @@ def upgrade():
         try:
             options = parse_options(sys.argv[2:])
             dry_run = options.dry_run
+            stats = new_stats(options.sources)
             check_tables()
             stats.sequences = sync_sequences()
             stats.counts_before = table_counts()
 
-            if options.remove_ngc or options.wipe:
+            if options.remove or options.wipe:
+                if not options.remove:
+                    stats.catalogues = {}  # nur Tabellen leeren, keine Kataloge nennen
                 if not dry_run and options.wipe and not options.yes:
                     # erst im Probelauf zählen, dann fragen, dann löschen
                     # (keine offenen Sperren während der Eingabe)
-                    preview = new_stats()
+                    preview = new_stats(options.sources if options.remove else ())
                     run_removals(options, preview)
                     db.session.rollback()
                     confirm_wipe(options, preview)
@@ -693,19 +850,13 @@ def upgrade():
                                  time.monotonic() - started)
                 return
 
-            meta = CatalogueMeta.query.filter_by(name=META["name"]).first()
-            if meta is None:
-                meta = CatalogueMeta(**META)
-                db.session.add(meta)
-                db.session.flush()
-            else:
-                for key, value in META.items():
-                    setattr(meta, key, value)
-                stats["deleted"] = Catalogue.query.filter_by(catalogue_meta_id=meta.id).delete()
-            meta.timestamp = datetime.now()
-
+            # Erst alle gewählten Kataloge leeren, dann in der Reihenfolge von SOURCES
+            # importieren: So hat OpenNGC bei gleichen Namen immer Vorrang, auch bei
+            # einem erneuten Lauf.
+            metas = {key: prepare_catalogue(key, stats) for key in options.sources}
             type_ids = object_type_ids(stats)
-            import_entries(meta, type_ids, stats)
+            for key, meta in metas.items():
+                import_entries(key, meta, type_ids, stats)
 
             finish(stats, dry_run)
             print_statistics(stats, "Probelauf Import" if dry_run else "Import", time.monotonic() - started)

@@ -14,38 +14,55 @@ observatory_reservations need to be created with the following script:
 python -m datamigrations add_observatory_reservations
 ```
 
-## Objektkatalog OpenNGC
+## Objektkatalog (Objektlisten)
 
-Füllt die Tabellen `catalogue` und `catalogue_meta` mit dem OpenNGC-Katalog
-(NGC, IC und Ergänzungen, rund 18.700 Einträge inklusive Messier-Nummern,
-Doppeleinträgen und Querverweisen wie Caldwell, Collinder und UGC). Fehlende
-Objekttypen werden in `object_types` angelegt: die OpenNGC-Typen und eigene Typen,
-die OpenNGC nicht kennt (Kleinplanet, Komet, Raumflugkörper, Sternbedeckung,
-Exoplanet, Veränderlicher Stern, Kalibrierung, Asterismus).
+Füllt die Tabellen `catalogue` und `catalogue_meta` aus den Objektlisten in
+[`objectlist/`](objectlist/). Jede Liste wird ein eigener Katalog; alle haben das
+Format von OpenNGC (gleiche Spalten, Trennzeichen `;`) und werden mit demselben
+Skript [`objectlist/import_objectlist.py`](objectlist/import_objectlist.py)
+importiert:
+
+| Objektliste | Katalog | Daten |
+|---|---|---|
+| `openngc` | „OpenNGC“: NGC, IC und Ergänzungen, rund 18.700 Einträge inklusive Messier-Nummern, Doppeleinträgen und Querverweisen wie Caldwell, Collinder und UGC | `objectlist/openngc/`, unverändert von OpenNGC |
+| `customobjects` | „Eigene Objekte“: Objekte, die OpenNGC nicht kennt, z. B. LMC, SMC und Henize-Nebel | `objectlist/customobjects/customobjects.csv`, von Hand gepflegt |
+
+Fehlende Objekttypen werden in `object_types` angelegt: die OpenNGC-Typen und
+eigene Typen, die OpenNGC nicht kennt (Kleinplanet, Komet, Raumflugkörper,
+Sternbedeckung, Exoplanet, Veränderlicher Stern, Kalibrierung, Asterismus).
 
 ```
-python -m datamigrations import_openngc                    # Probelauf: prüfen, nichts speichern
-python -m datamigrations import_openngc --write            # importieren
-python -m datamigrations import_openngc --remove-ngc --write    # Katalog OpenNGC entfernen
-python -m datamigrations import_openngc --remove-ngc --remove-types --write  # dazu die Rubriken des Skripts löschen
-python -m datamigrations import_openngc --wipe-catalogue --write  # Tabellen leeren, siehe unten
+python -m datamigrations objectlist.import_objectlist                    # Probelauf: prüfen, nichts speichern
+python -m datamigrations objectlist.import_objectlist --write            # alle Objektlisten importieren
+python -m datamigrations objectlist.import_objectlist --only=customobjects --write   # nur die eigenen Objekte
+python -m datamigrations objectlist.import_objectlist --only=openngc --remove --write    # Katalog OpenNGC entfernen
+python -m datamigrations objectlist.import_objectlist --remove --remove-types --write  # alle Kataloge und die Rubriken des Skripts löschen
+python -m datamigrations objectlist.import_objectlist --wipe-catalogue --write  # Tabellen leeren, siehe unten
 ```
 
 **Ohne `--write` ist jeder Aufruf ein Probelauf:** Das Skript prüft alles und
 gibt die Statistik aus, speichert aber nichts. Erst derselbe Aufruf mit `--write`
-ändert die Datenbank. So zeigt z. B. `--remove-ngc` ohne `--write`, was entfernt
+ändert die Datenbank. So zeigt z. B. `--remove` ohne `--write`, was entfernt
 würde.
 
-Das Skript kann erneut ausgeführt werden; die OpenNGC-Einträge werden dann
-ersetzt. Die Daten liegen in `datamigrations/openngc/`.
+`--only=<liste>` wählt die Objektlisten (`openngc`, `customobjects`, auch
+mehrfach oder durch Komma getrennt); ohne die Option bearbeitet das Skript alle.
+Das gilt für den Import und für `--remove`, nicht für die `--wipe-…`-Optionen.
+
+Das Skript kann erneut ausgeführt werden; die Einträge der gewählten Kataloge
+werden dann ersetzt. Es leert zuerst alle gewählten Kataloge und importiert sie
+dann in der Reihenfolge `openngc`, `customobjects`. Namen, die schon ein anderer
+Katalog belegt, werden übersprungen; OpenNGC hat also Vorrang.
 
 Katalogdaten: OpenNGC von Mattia Verga, <https://github.com/mattiaverga/OpenNGC>,
-Lizenz CC-BY-SA-4.0.
+Lizenz CC-BY-SA-4.0. Quellen der eigenen Objekte siehe
+`objectlist/customobjects/CUSTOMOBJECTS.txt`.
 
 Am Ende gibt das Skript eine Statistik aus:
 
 * vorhandene und neu angelegte Rubriken,
-* gelöschte, importierte und übersprungene Einträge,
+* je Katalog gelöschte, importierte und übersprungene Einträge (bis 30 Namen
+  einzeln aufgeführt),
 * Warnungen.
 
 Vorab prüft das Skript, ob die drei Tabellen existieren (sonst Abbruch: Schema
@@ -63,21 +80,23 @@ nicht aktuell),
    ```
 3. **Probelauf** im laufenden Container und die Statistik prüfen:
    ```
-   docker exec -it <container> python -m datamigrations import_openngc
+   docker exec -it <container> python -m datamigrations objectlist.import_objectlist
    ```
    Zu prüfen: Warnungen (Schreibweisen, belegte Namen), neu angelegte Rubriken,
-   rund 18.700 importierte Einträge und das Delta in „Zeilen gesamt“.
+   rund 18.700 importierte Einträge bei OpenNGC, die eigenen Objekte (mit ihren
+   Namen aufgeführt) und die Zeilen vorher und nachher in „Zeilen gesamt“.
 4. **Warnungen klären**, bevor importiert wird: doppelte Rubriken im Admin-Bereich
    zusammenführen; einen Katalog, der Namen belegt (z. B. ein älterer Import unter
    anderem Namen), entfernen (SQL unten).
 5. **Import:**
    ```
-   docker exec -it <container> python -m datamigrations import_openngc --write
+   docker exec -it <container> python -m datamigrations objectlist.import_objectlist --write
    ```
    Die Statistik aufbewahren.
 6. **Kontrolle:** denselben Probelauf noch einmal ausführen. In „Zeilen gesamt“
-   steht dann bei „davon OpenNGC“ schon vorher rund 18.700, das Delta ist 0, und
-   bei den Objekttypen ist nichts neu angelegt.
+   steht dann bei „davon OpenNGC“ und „davon Eigene Objekte“ schon vorher die
+   Zahl aus dem Import, „nachher“ ist gleich „vorher“, und bei den Objekttypen ist
+   nichts neu angelegt.
 
 Die App kann während des Imports weiterlaufen.
 
@@ -87,36 +106,18 @@ Die App kann während des Imports weiterlaufen.
 entfernt würde (Anzahl der Einträge je Objekttyp), dann entfernen:
 
 ```
-docker exec -it <container> python -m datamigrations import_openngc --remove-ngc
-docker exec -it <container> python -m datamigrations import_openngc --remove-ngc --write
+docker exec -it <container> python -m datamigrations objectlist.import_objectlist --only=openngc --remove
+docker exec -it <container> python -m datamigrations objectlist.import_objectlist --only=openngc --remove --write
 ```
 
-Entfernt alle Einträge des Katalogs „OpenNGC“ und seine Metadaten. Anträge sind
-nicht betroffen. Die Objekttypen bleiben: Die Auswahl „Objekttyp“ im Antrag
+Entfernt alle Einträge des Katalogs „OpenNGC“ und seine Metadaten; ohne
+`--only` beide Kataloge, mit `--only=customobjects` nur die eigenen Objekte.
+Anträge sind nicht betroffen. Die Objekttypen bleiben: Die Auswahl „Objekttyp“ im Antrag
 braucht sie auch ohne Katalog, und die eigenen Typen (Komet, Exoplanet …) haben
 mit OpenNGC nichts zu tun.
 
-**Katalog und die Rubriken des Skripts entfernen** (nur falls nötig):
-
-```
-docker exec -it <container> python -m datamigrations import_openngc --remove-ngc --remove-types
-docker exec -it <container> python -m datamigrations import_openngc --remove-ngc --remove-types --write
-```
-
-`--remove-types` löscht die Rubriken, die das Skript anlegt: alle aus
-`OBJECT_TYPES` und „Sonstiges“, auch in anderer Schreibweise, und auch wenn
-Anträge sie nennen. Von Hand angelegte Rubriken (nicht in der Liste) bleiben.
-Vorher fragt das Skript nach (siehe [Tabellen leeren](#tabellen-leeren)).
-
-- Verweist noch ein Eintrag eines Katalogs auf eine dieser Rubriken, bricht das
-  Skript ab und nennt den Katalog. Deshalb `--remove-ngc` im selben Aufruf
-  angeben; ein anderer Katalog muss vorher entfernt werden (SQL unten) oder mit
-  `--wipe-catalogue` mitgeleert werden.
-- Anträge behalten ihren Objekttyp als Text; das Skript warnt, wie viele Anträge
-  eine der gelöschten Rubriken nennen. Die Rubriken fehlen aber in der Auswahl
-  „Objekttyp“, bis ein Import mit `--write` sie wieder anlegt (mit neuen IDs).
-- Das Skript weiß nicht, ob eine Rubrik vom Import stammt oder schon vorher da
-  war; gelöscht werden alle Rubriken der Liste. Die Statistik nennt sie.
+**Kataloge und Objekttypen entfernen** (nur falls nötig): siehe
+[Objekttypen löschen](#objekttypen-löschen).
 
 **Tabellen leeren** (Neuaufbau, z. B. bei verkorksten Daten): siehe
 [Tabellen leeren](#tabellen-leeren).
@@ -147,8 +148,8 @@ nicht mehr gibt.
 
 ### Tabellen leeren
 
-Die `--wipe-…`-Optionen leeren ganze Tabellen, nicht nur den Katalog
-„OpenNGC“. Sie importieren nichts; für einen Neuaufbau danach das Skript nur mit
+Die `--wipe-…`-Optionen leeren ganze Tabellen, nicht nur die Kataloge der
+Objektlisten; `--only` gilt für sie nicht. Sie importieren nichts; für einen Neuaufbau danach das Skript nur mit
 `--write` ausführen.
 
 | Option | leert | Bedingung |
@@ -158,7 +159,7 @@ Die `--wipe-…`-Optionen leeren ganze Tabellen, nicht nur den Katalog
 | `--wipe-object-types` | `object_types`: alle Rubriken, auch von Hand angelegte | `catalogue` ist leer oder wird mitgeleert (`catalogue.type` verweist auf die Rubriken) |
 
 Alle `--remove-…`- und `--wipe-…`-Optionen lassen sich kombinieren. Das Skript
-arbeitet sie in dieser Reihenfolge ab: `--remove-ngc`, `--wipe-catalogue`,
+arbeitet sie in dieser Reihenfolge ab: `--remove`, `--wipe-catalogue`,
 `--wipe-catalogue-meta`, `--wipe-object-types`, `--remove-types`. Ist eine
 Bedingung verletzt, bricht es ab, ohne etwas zu ändern.
 
@@ -166,15 +167,15 @@ Vor dem Löschen mit `--remove-types` oder einer `--wipe-…`-Option fragt das
 Skript nach („Fortfahren? [j/N]“) und nennt die Zahl der Zeilen je Tabelle. Ohne
 Terminal (z. B. `docker exec` ohne `-it`, Cronjob) bricht es ab; dann mit `--yes`
 bestätigen. Ohne `--write` (Probelauf) zeigt es nur die Zahlen und fragt nicht.
-`--remove-ngc` allein fragt nicht.
+`--remove` allein fragt nicht.
 
 ```
 # alles leeren und neu importieren
-docker exec -it <container> python -m datamigrations import_openngc \
+docker exec -it <container> python -m datamigrations objectlist.import_objectlist \
     --wipe-catalogue --wipe-catalogue-meta --wipe-object-types
-docker exec -it <container> python -m datamigrations import_openngc \
+docker exec -it <container> python -m datamigrations objectlist.import_objectlist \
     --wipe-catalogue --wipe-catalogue-meta --wipe-object-types --write
-docker exec -it <container> python -m datamigrations import_openngc --write
+docker exec -it <container> python -m datamigrations objectlist.import_objectlist --write
 ```
 
 Folgen:
@@ -193,7 +194,7 @@ Folgen:
 ### Objekttypen erweitern
 
 Die Rubriken stehen in der Liste `OBJECT_TYPES` in
-[`import_openngc.py`](import_openngc.py). Jede Zeile ist ein Tupel
+[`objectlist/import_objectlist.py`](objectlist/import_objectlist.py). Jede Zeile ist ein Tupel
 `(Kürzel, englisch, deutsch, Quelle)`:
 
 ```python
@@ -228,3 +229,77 @@ Zu beachten:
 - Die OpenNGC-Typen `NonEx` (existiert nicht) und `Dup` (Doppeleintrag) bekommen
   keine Rubrik; `NonEx`-Objekte werden nicht importiert, `Dup`-Einträge erhalten
   den Typ ihres Hauptobjekts.
+
+### Objekttypen löschen
+
+Objekttypen (Rubriken in `object_types`) werden nur auf ausdrücklichen Wunsch
+gelöscht; `--remove` allein lässt sie stehen. Es gibt zwei Wege, beide zuerst als
+Probelauf:
+
+**1. Nur die Rubriken des Skripts** (`--remove-types`): alle aus `OBJECT_TYPES`
+und „Sonstiges“, auch in anderer Schreibweise. Von Hand angelegte Rubriken (nicht
+in der Liste) bleiben.
+
+```
+docker exec -it <container> python -m datamigrations objectlist.import_objectlist --remove --remove-types
+docker exec -it <container> python -m datamigrations objectlist.import_objectlist --remove --remove-types --write
+```
+
+Verweist noch ein Katalogeintrag auf eine dieser Rubriken, bricht das Skript ab
+und nennt den Katalog. Deshalb `--remove` im selben Aufruf angeben, und zwar ohne
+`--only`: Beide Kataloge verwenden die Rubriken. Ein fremder Katalog muss vorher
+entfernt werden (SQL unter [Rückabwicklung](#rückabwicklung)) oder mit
+`--wipe-catalogue` mitgeleert werden.
+
+**2. Die ganze Tabelle** (`--wipe-object-types`): alle Rubriken, auch von Hand
+angelegte. Nur wenn `catalogue` leer ist oder im selben Aufruf geleert wird:
+
+```
+docker exec -it <container> python -m datamigrations objectlist.import_objectlist --wipe-catalogue --wipe-object-types
+docker exec -it <container> python -m datamigrations objectlist.import_objectlist --wipe-catalogue --wipe-object-types --write
+```
+
+Für beide Wege gilt:
+
+- Mit `--write` fragt das Skript vorher nach („Fortfahren? [j/N]“) und nennt die
+  Zahl der Zeilen. Ohne Terminal (z. B. `docker exec` ohne `-it`) bricht es ab;
+  dann mit `--yes` bestätigen.
+- Anträge behalten ihren Objekttyp als Text; das Skript warnt, wie viele Anträge
+  eine gelöschte Rubrik nennen. In der Auswahl „Objekttyp“ fehlen die Rubriken,
+  bis ein Import mit `--write` sie wieder anlegt, mit neuen IDs. Von Hand
+  angelegte Rubriken kommen nicht zurück.
+- Das Skript weiß nicht, ob eine Rubrik vom Import stammt oder schon vorher da
+  war; gelöscht werden alle Rubriken der Liste. Die Statistik nennt sie.
+- Vorher eine Sicherung anlegen (siehe
+  [Einspielen in Produktion](#einspielen-in-produktion-postgres-docker), Schritt 2).
+
+**Eine einzelne Rubrik** löscht das Skript nicht. Eine Zeile aus `OBJECT_TYPES`
+zu streichen entfernt die Rubrik nicht aus der Datenbank; sie gilt danach als von
+Hand angelegt. Einzelne Rubriken lassen sich im Admin-Bereich löschen, solange
+kein Katalogeintrag sie verwendet.
+
+### Eigene Objekte pflegen
+
+Die Liste `objectlist/customobjects/customobjects.csv` ergänzt den Katalog um
+Objekte, die OpenNGC nicht kennt, zum Beispiel die Magellanschen Wolken („LMC“,
+„SMC“) und Henize-Nebel darin („LMC N 11“). Sie hat dieselben Spalten wie
+OpenNGC; Quellen und Hinweise stehen in `objectlist/customobjects/CUSTOMOBJECTS.txt`.
+Nach einer Änderung nur diese Liste neu einspielen:
+
+```
+python -m datamigrations objectlist.import_objectlist --only=customobjects          # Probelauf
+python -m datamigrations objectlist.import_objectlist --only=customobjects --write  # importieren
+```
+
+- Anders als bei OpenNGC wird **jeder** Name aus der Spalte `Identifiers` (durch
+  Komma getrennt) eine weitere Zeile mit denselben Koordinaten, damit die Suche
+  auch „LHA 120-N 11“ oder „Small Magellanic Cloud“ findet. Bei OpenNGC sind es
+  nur Caldwell, Collinder, LBN und UGC.
+- Namen, die schon ein anderer Katalog belegt (z. B. „NGC 292“ aus OpenNGC),
+  werden übersprungen und in der Statistik genannt.
+- Objekttyp in der Spalte `Type` mit den OpenNGC-Kürzeln aus `OBJECT_TYPES`
+  (z. B. `G`, `HII`, `OCl`).
+- In Namen kein „ß“ verwenden: die Datenbank wandelt es nicht in Großbuchstaben
+  um, die Suche fände den Namen dann nicht.
+- Eine weitere Objektliste im selben Format bekommt einen eigenen Ordner unter
+  `objectlist/` und einen Eintrag in `SOURCES` in `import_objectlist.py`.
