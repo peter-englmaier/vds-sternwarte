@@ -3,7 +3,7 @@ from typing import Optional
 from sqlalchemy import Time
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from webapp import db
-from webapp.orders.constants import COORDINATE_SOURCE_USER
+from webapp.orders.constants import COORDINATE_SOURCE_USER, ORDER_STATUS_LABELS
 from webapp.orders.coordinates import (
     format_coordinates, format_dec_units, format_ra_units, target_with_marker,
 )
@@ -59,6 +59,11 @@ class ObservationRequest(db.Model):
         lazy='joined'
     )
     observatory_name = relationship('Observatory', backref='observation_request')
+
+    @property
+    def status_label(self):
+        """Status as text for display (``ORDER_STATUS_LABELS``), ``"??"`` if unknown."""
+        return ORDER_STATUS_LABELS.get(self.status, "??")
 
 # ---------------------------------------------------------------
 #  observationRequestPosition zum Kopfsatz gehörende Positionen

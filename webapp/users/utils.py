@@ -7,6 +7,7 @@ from flask_mail import Message
 from webapp import mail, Config
 from functools import wraps
 from flask_login import current_user
+from webapp.orders.constants import USER_ROLE_ADMIN
 
 log = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ def role_required(role_name):
             if not current_user.is_authenticated:
                 flash('Please log in to access this page.', 'info')
                 return redirect(url_for('users.login'))
-            if not current_user.has_role(role_name) and not current_user.has_role("admin"):
+            if not current_user.has_role(role_name) and not current_user.has_role(USER_ROLE_ADMIN):
                 flash('You do not have permission to access this page.', 'danger')
                 return redirect(url_for('main.home'))
             return f(*args, **kwargs)

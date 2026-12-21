@@ -7,13 +7,14 @@ from webapp.inout import bp
 from webapp import db
 from webapp.model.db import User, UserPreferences, Group, Role, Post, Site, Observatory, Telescope, Filterset, Poweruser, ObservationRequest, ObservationRequestPosition, ObservationHistory, SystemParameters, SystemParametersHistory, MotivationTypes, ObjectTypes, ObservationRequestLog, CatalogueMeta, Catalogue, user_group, role_group
 from datetime import datetime, date, time
+from webapp.orders.constants import USER_ROLE_ADMIN
 from webapp.users.utils import role_required
 
 log = logging.getLogger(__name__)
 
 @bp.route('/inout/export', methods=['POST'])
 @login_required
-@role_required('admin')
+@role_required(USER_ROLE_ADMIN)
 def export_data():
     data = {}
 
@@ -41,7 +42,7 @@ def export_data():
 
 @bp.route('/inout/import', methods=['POST'])
 @login_required
-@role_required('admin')
+@role_required(USER_ROLE_ADMIN)
 def import_data():
     """
         Import data into database, which has been exported from same version.

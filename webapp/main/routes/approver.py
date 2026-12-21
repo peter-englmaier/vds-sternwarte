@@ -14,7 +14,7 @@ from flask_login import login_required
 
 from webapp.main import main  # blueprint object
 from webapp.model.db import db, ObservationRequest, PoweruserMeldung, User
-from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_WAITING, ORDER_STATUS_PU_REJECTED, \
+from webapp.orders.constants import ORDER_STATUS_WAITING, ORDER_STATUS_PU_REJECTED, \
     ORDER_STATUS_PU_ACCEPTED, ORDER_STATUS_APPROVED, ORDER_STATUS_PU_ASSIGNED, USER_ROLE_APPROVER
 from webapp.users.utils import role_required
 
@@ -56,13 +56,6 @@ def approver():
     )
 
     for order in all_orders:
-        order.status_label = ORDER_STATUS_LABELS.get(order.status, "??")
-        -order.request_date.timestamp()
-
-        # Zugewiesener Poweruser kann Termin nicht mehr wahrnehmen
-        if order.status == ORDER_STATUS_PU_REJECTED:
-            order.status_label = "Action required"
-
         if order.request_poweruser_id:
             order.poweruser_name = User.query.get(order.request_poweruser_id).display_name()
 

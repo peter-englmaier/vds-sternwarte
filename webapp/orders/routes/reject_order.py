@@ -13,7 +13,7 @@ from webapp import db
 from webapp.model.db import User, ObservationRequest, ObservationRequestPosition, ObservatoryReservation, Observatory
 from webapp.orders import orders  # blueprint object
 from webapp.orders.orderform import RejectOrderForm
-from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_REJECTED, USER_ROLE_APPROVER
+from webapp.orders.constants import ORDER_STATUS_REJECTED, USER_ROLE_APPROVER
 from webapp.orders.mails import send_reject_email
 from webapp.orders.orderservices import error_reference, error_message
 from webapp.users.utils import role_required
@@ -46,7 +46,6 @@ def reject_order(order_id):
     positions = ObservationRequestPosition.query.filter_by(
     observation_request_id=order_id
 ).all()
-    order_head.status_label = ORDER_STATUS_LABELS.get(order_head.status, "??")
     form = RejectOrderForm()
     if form.validate_on_submit():
         if form.data['submit']:

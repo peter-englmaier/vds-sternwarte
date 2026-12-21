@@ -16,9 +16,7 @@ from webapp.orders.orderform import (
     ObservationRequestPositionsForm,
     poweruser_query,
 )
-from webapp.orders.constants import (
-    ORDER_STATUS_LABELS, USER_ROLE_USER,
-)
+from webapp.orders.constants import USER_ROLE_USER
 from webapp.orders.orderservices import (
     resolve_coordinates_service,
     get_user_preference_service,
@@ -99,7 +97,7 @@ def edit_order_pos(order_id):
 
         head_data = {
             "status": order_head.status,
-            "status_label": ORDER_STATUS_LABELS.get(order_head.status, "??"),
+            "status_label": order_head.status_label,
             "request_date": order_head.request_date,
             "requester_name": order_head.name,
             "observatory_name": order_head.request_observatory_id,

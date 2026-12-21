@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from webapp.main import main  # blueprint object
 from webapp.model.db import db, ObservationRequest, PoweruserMeldung, User
-from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_PU_REJECTED, ORDER_STATUS_APPROVED, \
+from webapp.orders.constants import ORDER_STATUS_PU_REJECTED, ORDER_STATUS_APPROVED, \
     ORDER_STATUS_PU_ASSIGNED, USER_ROLE_POWERUSER
 from webapp.users.utils import role_required
 
@@ -203,7 +203,6 @@ def poweruser():
     }
 
     for order, pu_user in all_rows:
-        order.status_label = ORDER_STATUS_LABELS.get(order.status, "??")
 
         order.positive_feedback_count = PoweruserMeldung.query.filter(
             PoweruserMeldung.observation_request_id == order.id,

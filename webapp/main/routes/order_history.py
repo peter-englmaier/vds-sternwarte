@@ -10,7 +10,7 @@ from flask_login import current_user, login_required
 from webapp.main import main  # blueprint object
 from webapp.model.db import Post, User, ObservationRequest, ObservatoryReservation
 from webapp.users.utils import role_required
-from webapp.orders.constants import ORDER_STATUS_LABELS, USER_ROLE_USER
+from webapp.orders.constants import USER_ROLE_USER
 
 
 # --------------------------------------------------------------------
@@ -38,7 +38,6 @@ def user_order_history():
         ObservationRequest.request_date.desc()
     ).all()
     for order in user_orders:
-        order.status_label = ORDER_STATUS_LABELS.get(order.status, "??")
         reservation = ObservatoryReservation.query.filter_by(observation_request_id=order.id).first();
         order.date_is_reserved = reservation is not None
         order.date_info = order.request_date.strftime('%d.%m.%Y')

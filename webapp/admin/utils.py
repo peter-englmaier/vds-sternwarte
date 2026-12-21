@@ -39,7 +39,6 @@ class GenericModelView(ModelView):
     can_export = True
 
     def is_accessible(self):
-        # return current_user.is_authenticated and current_user.has_role("admin")
         return current_user.is_authenticated and current_user.has_role(USER_ROLE_ADMIN)
 
     def inaccessible_callback(self, name, **kwargs):

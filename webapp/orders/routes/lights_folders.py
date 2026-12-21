@@ -8,13 +8,14 @@ from flask import render_template, request
 from flask_login import login_required
 
 from webapp.orders import orders
+from webapp.orders.constants import USER_ROLE_USER
 from webapp.orders.lights_storage import LightsStorageError, list_folder, normalize_path
 from webapp.users.utils import role_required
 
 
 @orders.route('/feedback/lights_folders', methods=['GET'])
 @login_required
-@role_required('user')
+@role_required(USER_ROLE_USER)
 def lights_folders():
     """Unterordner eines Lights-Ordners anzeigen; Pfad relativ zum Share-Wurzelordner."""
     error = None

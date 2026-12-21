@@ -18,6 +18,8 @@ from webapp.orders import orders
 from webapp.orders.constants import (
     ORDER_STATUS_STATISTICS_OPEN,
     ORDER_STATUS_DOCUMENTED,
+    USER_ROLE_POWERUSER,
+    USER_ROLE_USER,
 )
 from webapp.orders.feedbackform import FeedbackForm
 from webapp.orders.feedbackservice import POSITION_COLUMNS
@@ -235,7 +237,7 @@ def save_feedback(feedback, form):
 )
 
 @login_required
-@role_required('user')
+@role_required(USER_ROLE_USER)
 def observation_feedback(feedback_id):
     statement = (
         select(ObservationRequest)
@@ -330,7 +332,7 @@ def observation_feedback(feedback_id):
     methods=['GET', 'POST'],
 )
 @login_required
-@role_required('user')
+@role_required(USER_ROLE_USER)
 def edit_observation_feedback(feedback_id):
     statement = (
             select(ObservationRequest)
@@ -418,7 +420,7 @@ def edit_observation_feedback(feedback_id):
     methods=['POST'],
 )
 @login_required
-@role_required('poweruser')
+@role_required(USER_ROLE_POWERUSER)
 def cancel_observation_feedback(feedback_id):
     statement = (
         select(ObservationRequest)
