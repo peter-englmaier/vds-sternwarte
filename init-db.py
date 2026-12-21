@@ -48,6 +48,10 @@ with app.app_context():
         hakos=Site(name=name, longitude= 16.36667, lattitude = -23.23333)
         db.session.add(hakos)   # TELESCOPES
         db.session.commit()
+    # Kurzname (max. 8 Zeichen), auch bei bestehendem Standort nachtragen
+    if not hakos.short_name:
+        hakos.short_name = 'Hakos'
+        db.session.commit()
 
     # TELESCOPES
     name='TS 12" Newton-Astrograph'
@@ -65,6 +69,18 @@ with app.app_context():
                          camera_name = 'Lacerta DeepSkyPro 2600c')
         db.session.add(tak)
         db.session.commit()
+
+    # Kurznamen (max. 8 Zeichen), auch bei bestehenden Teleskopen nachtragen;
+    # im Admin-Bereich eingetragene Werte bleiben erhalten
+    for scope, short_name, camera_short_name in (
+        (newton, 'TS 12"', '2600MP'),
+        (tak, 'TAK 160', 'DSP2600c'),
+    ):
+        if not scope.short_name:
+            scope.short_name = short_name
+        if not scope.camera_short_name:
+            scope.camera_short_name = camera_short_name
+    db.session.commit()
 
 
     # OBSERVATORY
