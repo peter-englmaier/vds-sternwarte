@@ -162,6 +162,18 @@ def format_dec(dec_deg):
     return f"{sign}{degrees:02d}:{minutes:02d}:{seconds:05.2f}"
 
 
+def format_ra_units(ra_deg):
+    """Format a right ascension in degrees with units as ``HHh MMm SS.ss s``, for display."""
+    hours, minutes, seconds = ra_parts(ra_deg)
+    return f"{hours:02d}h {minutes:02d}m {seconds:05.2f}s"
+
+
+def format_dec_units(dec_deg):
+    """Format a declination in degrees with units as ``±DD° MM′ SS.ss″``, for display."""
+    sign, degrees, minutes, seconds = dec_parts(dec_deg)
+    return f"{sign}{degrees:02d}° {minutes:02d}′ {seconds:05.2f}″"
+
+
 def format_coordinates(ra_deg, dec_deg):
     """Format coordinates as ``"HH:MM:SS.ss ±DD:MM:SS.ss"``.
 

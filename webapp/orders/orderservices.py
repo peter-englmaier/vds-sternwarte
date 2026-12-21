@@ -8,7 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 import re
 from webapp import db
-from .constants import ORDER_STATUS_CREATED, ORDER_STATUS_WAITING, USER_ROLE_ADMIN
+from .constants import ORDER_STATUS_CREATED, ORDER_STATUS_WAITING, ORDER_STATUS_LABELS, REQUEST_CHOICES, USER_ROLE_ADMIN
 from webapp.model.db import UserPreferences, ObservatoryReservation, Observatory
 from webapp.model.db import User, Filterset
 from webapp.model.db import User, ObservationRequest
@@ -886,3 +886,91 @@ def can_edit_order(order, user):
     if order.user_id != user.id and not user.has_role(USER_ROLE_ADMIN):
         return False
     return order.status == ORDER_STATUS_CREATED
+
+
+def night_label(day):
+    """Return the night that begins on ``day`` as ``"23./24.01.2027"``.
+
+    Across a month or year boundary the parts are written out, e.g.
+    ``"31.01./01.02.2027"`` or ``"31.12.2026/01.01.2027"``.
+    """
+    following = day + timedelta(days=1)
+    if day.year != following.year:
+        return f"{day:%d.%m.%Y}/{following:%d.%m.%Y}"
+    if day.month != following.month:
+        return f"{day:%d.%m.}/{following:%d.%m.%Y}"
+    return f"{day:%d.}/{following:%d.%m.%Y}"
+
+
+def reservation_info(reservation):
+    """Return the night of an order's reservation and its deadline for the display.
+
+    Only the order has a status in the view; the reservation contributes the night
+    and, while it is only noted (``RESERVED``), the time it lapses.
+
+    :param reservation: ``ObservatoryReservation`` or ``None``.
+    :return: ``None`` without reservation, else a dict with ``night``
+        (``"23./24.01.2027"``), ``valid_until`` (``"25.01.2027 um 12:00"`` while only
+        noted, else ``None``) and ``expired`` (``True`` if that time has passed or
+        the reservation has expired).
+    """
+    if reservation is None:
+        return None
+    noted = reservation.status == ObservatoryReservation.Status.RESERVED.name
+    deadline = reservation.reservation_exp if noted else None
+    # Frist vorbei: nur anzeigen, die Reservierung hier nicht ändern
+    expired = (reservation.status == ObservatoryReservation.Status.EXPIRED.name
+               or (deadline is not None and deadline < datetime.now()))
+    return {
+        'night': night_label(reservation.date),
+        'valid_until': deadline.strftime('%d.%m.%Y um %H:%M') if deadline else None,
+        'expired': expired,
+    }
+
+
+def order_header(order):
+    """Collect the data of the page header of an order or a feedback.
+
+    Used by the read view of an order and by the feedback form (macros in
+    ``templates/order_header.html``). A feedback is a copy of the order without
+    its own reservation; its night then comes from ``request_date``.
+
+    Meant for detail pages: it runs one query each for users, observatory and
+    reservation, so it is not suited for lists of many orders.
+
+    :param order: ``ObservationRequest`` (order or feedback copy).
+    :return: dict with ``user``, ``pu_user``, ``observatory`` (each may be
+        ``None``; the place is ``observatory.short_label``), ``night`` (``"23./24.01.2027"`` or ``None``), ``reservation``
+        (see :func:`reservation_info`), ``status_label``, ``request_type_label`` and
+        ``remark_lines`` (non-empty lines of the remark).
+    """
+    observatory = db.session.get(Observatory, order.request_observatory_id) if order.request_observatory_id else None
+    reservation = reservation_info(
+        ObservatoryReservation.query.filter_by(observation_request_id=order.id).first())
+    request_night = night_label(order.request_date) if order.request_date else None
+    remark_lines = [line.strip() for line in (order.remark or '').splitlines() if line.strip()]
+    return {
+        'user': db.session.get(User, order.user_id) if order.user_id else None,
+        'pu_user': db.session.get(User, order.request_poweruser_id) if order.request_poweruser_id else None,
+        'observatory': observatory,
+        'night': reservation['night'] if reservation else request_night,
+        'reservation': reservation,
+        'status_label': ORDER_STATUS_LABELS.get(order.status, '??'),
+        # Antragstyp als Text ("B" -> "Beobachtung"); unbekannte Typen unverändert
+        'request_type_label': dict(REQUEST_CHOICES).get(order.request_type, order.request_type),
+        'remark_lines': remark_lines,
+    }
+
+
+def position_blocks(positions):
+    """Group the positions of an order into blocks for the read view.
+
+    Blocks follow ``block_no``, the rows inside a block ``row_in_block``.
+
+    :param positions: iterable of ``ObservationRequestPosition`` of one order.
+    :return: list with one list of rows per block.
+    """
+    rows_by_block = {}
+    for pos in sorted(positions, key=lambda p: ((p.block_no or 1), (p.row_in_block or 1), p.row_no or 0)):
+        rows_by_block.setdefault(pos.block_no or 1, []).append(pos)
+    return list(rows_by_block.values())

@@ -1,0 +1,65 @@
+{# Kopf und Anmerkungen eines Antrags bzw. einer Rückmeldung.
+
+   Die Daten kommen aus orderservices.order_header(). Genutzt von der Leseansicht des
+   Antrags (order_positions.html) und vom Rückmeldeformular (observation_feedback.html):
+
+     {% from "order_header.html" import order_header, order_remarks %}
+     {{ order_header(order, header) }}
+     {{ order_remarks(header) }} #}
+
+{# Kopf in zwei Zeilen.
+   Zeile 1: Titel ("Antrag", ohne Nummer), Ort (Kurzname des Standorts, voller Name im Tooltip) und
+   Nacht, bei einer Reservierung der iCal-Link; rechts der Status wie die Kästen im Diagramm
+   (status_flow.drawio.svg): hell, grauer Rahmen, fette Schrift, für alle Stati gleich.
+   Zeile 2: Antragsteller → Poweruser, Typ und bei einer Vormerkung die Frist.
+   title: Überschrift;
+   source_id: Nummer des Originalantrags (Rückmeldung), in Zeile 2 verlinkt #}
+{% macro order_header(order, header, title='Antrag', source_id=none) %}
+{% set observatory = header.observatory %}
+{% set reservation = header.reservation %}
+<div class="d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
+    <h2 class="mb-0">{{ title }}</h2>
+    <h2 class="mb-0 fw-normal text-muted order-night">
+        <span{% if observatory %} title="{{ observatory.full_label }}"{% endif %}>{{ observatory.short_label if observatory else '-' }}</span>
+        {%- if header.night %} · {{ header.night }}{% endif %}
+    </h2>
+    {% if reservation %}
+    <a class="fs-5" href="{{ url_for('orders.download_reservation_ical', order_id=order.id) }}"
+       title="Reservierung als iCalendar herunterladen" aria-label="Reservierung als iCalendar herunterladen">
+       <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+    </a>
+    {% endif %}
+    <div class="ms-auto">
+        <span class="badge fs-6 fw-bold bg-body-tertiary text-body border border-secondary-subtle order-status">{{ header.status_label }}</span>
+        <a class="ms-1" href="{{ url_for('orders.status_flow') }}" title="Ablauf der Antragsstati" aria-label="Ablauf der Antragsstati"><i class="bi bi-question-circle" aria-hidden="true"></i></a>
+    </div>
+</div>
+<p class="text-muted mt-1 mb-3">
+    <strong class="text-body" title="Antragsteller">{{ header.user.display_name() if header.user else '-' }}</strong>
+    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+    PU {% if header.pu_user %}<strong class="text-body" title="Poweruser">{{ header.pu_user.display_name() }}</strong>{% else %}noch offen{% endif %}
+    · {{ header.request_type_label or '-' }}
+    {% if source_id %}
+    · <a class="order-source" href="{{ url_for('orders.show_order_positions', order_id=source_id) }}"
+         title="Antrag, aus dem diese Rückmeldung stammt">Antrag #{{ source_id }}</a>
+    {% endif %}
+    {% if reservation and (reservation.valid_until or reservation.expired) %}
+    · <span class="{{ 'text-danger' if reservation.expired else 'text-warning-emphasis' }} order-expiry"
+            title="Die Nacht ist für diesen Antrag nur vorgemerkt und wird danach wieder frei.">
+        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+        verfällt {{ reservation.valid_until or '' }}{% if reservation.expired %} (abgelaufen){% endif %}
+      </span>
+    {% endif %}
+</p>
+{% endmacro %}
+
+{# Anmerkungen: Arbeitsanweisungen für den Poweruser, vor dem Start zu lesen; nur wenn
+   vorhanden #}
+{% macro order_remarks(header) %}
+{% if header.remark_lines %}
+<div class="alert alert-secondary py-2 mb-4 order-remark">
+    <div class="fw-semibold"><i class="bi bi-chat-left-text me-1" aria-hidden="true"></i>Anmerkungen</div>
+    {% for line in header.remark_lines %}<div>{{ line }}</div>{% endfor %}
+</div>
+{% endif %}
+{% endmacro %}

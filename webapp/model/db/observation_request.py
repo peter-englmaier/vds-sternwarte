@@ -4,7 +4,9 @@ from sqlalchemy import Time
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from webapp import db
 from webapp.orders.constants import COORDINATE_SOURCE_USER
-from webapp.orders.coordinates import format_coordinates, target_with_marker
+from webapp.orders.coordinates import (
+    format_coordinates, format_dec_units, format_ra_units, target_with_marker,
+)
 
 
 # ---------------------------------------------------------------
@@ -126,6 +128,21 @@ class ObservationRequestPosition(db.Model):
     def coordinates_text(self):
         """Coordinates as ``"HH:MM:SS.ss ±DD:MM:SS.ss"``; older rows fall back to ``target_coordinates``."""
         return format_coordinates(self.ra_deg, self.dec_deg) or (self.target_coordinates or '')
+
+    @property
+    def coordinates_lines(self):
+        """Coordinates with units for display, one line each for RA and Dec.
+
+        Returns
+        -------
+        list of (str, str)
+            ``[("RA", "05h 35m 16.80s"), ("Dec", "-05° 23′ 24.00″")]``; without
+            ``ra_deg``/``dec_deg`` (older rows) ``[("", target_coordinates)]``, or
+            an empty list if no coordinates are known.
+        """
+        if self.ra_deg is not None and self.dec_deg is not None:
+            return [("RA", format_ra_units(self.ra_deg)), ("Dec", format_dec_units(self.dec_deg))]
+        return [("", self.target_coordinates)] if self.target_coordinates else []
 
 
 class ObservationRequestLog(db.Model):
