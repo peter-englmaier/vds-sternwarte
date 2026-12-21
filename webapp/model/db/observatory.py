@@ -22,6 +22,16 @@ class Observatory(db.Model):
     )
     site = db.relationship('Site', back_populates='observatories', lazy='joined')
 
+    @property
+    def short_label(self):
+        """Kurzname des Standorts für Köpfe und Tabellen, sonst der Name des Observatoriums."""
+        return (self.site.short_name if self.site else None) or self.name
+
+    @property
+    def full_label(self):
+        """Name des Observatoriums mit vollem Namen des Standorts, z. B. für Tooltips."""
+        return f"{self.name} ({self.site.name})" if self.site else self.name
+
     def __repr__(self):
         return f"Observatory('{self.name}')"
 

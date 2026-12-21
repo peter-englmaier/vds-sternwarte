@@ -13,11 +13,11 @@ from flask_login import current_user, login_required
 from icalendar import Calendar, Event
 
 from webapp.errors.handlers import error_404
-from webapp.model.db import User, ObservationRequest, ObservationRequestPosition, ObservatoryReservation, Observatory
+from webapp.model.db import ObservationRequest, ObservationRequestPosition, ObservatoryReservation, Observatory
 from webapp.orders import orders  # blueprint object
 from webapp.orders.constants import ORDER_STATUS_LABELS, USER_ROLE_USER
 from webapp.users.utils import role_required
-from webapp.orders.orderservices import can_edit_order
+from webapp.orders.orderservices import can_edit_order, order_header, position_blocks
 
 
 # --------------------------------------------------------------------
@@ -30,7 +30,10 @@ def show_order_positions(order_id):
     """Show an order with all its positions, users, observatory and reservation.
 
     :param order_id: id of the order.
-    The page offers an edit button if the current user may edit the order
+    The header data come from :func:`~webapp.orders.orderservices.order_header`.
+    The positions are shown one table row per block (see
+    :func:`~webapp.orders.orderservices.position_blocks`). The page offers an
+    edit button if the current user may edit the order
     (see :func:`~webapp.orders.orderservices.can_edit_order`).
 
     :return: rendered ``order_positions.html``, or the 404 page if the order
@@ -39,15 +42,11 @@ def show_order_positions(order_id):
     user_order = ObservationRequest.query.get(order_id)
     if not user_order:
         return error_404("Order does not exist")
-    user_order.status_label = ORDER_STATUS_LABELS.get(user_order.status, "??")
-    user = User.query.get(user_order.user_id)
-    pu_user = User.query.get(user_order.request_poweruser_id)
+    header = order_header(user_order)
     positions = ObservationRequestPosition.query.filter_by(observation_request_id=order_id).all()
-    observatory = Observatory.query.get(user_order.request_observatory_id)
-    reservation = ObservatoryReservation.query.filter_by(observation_request_id=order_id).first()
-    return render_template("order_positions.html", order=user_order, order_position=positions,
-                           user=user, pu_user=pu_user, observatory=observatory, reservation=reservation,
-                           can_edit=can_edit_order(user_order, current_user))
+    return render_template("order_positions.html", order=user_order, header=header,
+                           can_edit=can_edit_order(user_order, current_user),
+                           position_blocks=position_blocks(positions))
 
 # --------------------------------------------------------------------
 # iCalendar-Download für Anträge

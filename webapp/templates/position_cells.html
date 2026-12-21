@@ -1,0 +1,50 @@
+{# Tabellenzellen für die Anzeige von Antragspositionen (nur lesen, keine Eingabefelder).
+
+   Genutzt von der Leseansicht des Antrags (order_positions.html); gedacht für weitere
+   Ansichten mit derselben Darstellung (z. B. Poweruser, Genehmigung):
+
+     {% from "position_cells.html" import telescope_cell, coordinates_cell, mosaic_cell,
+                                          own_coordinates_note %}
+
+   coordinates_cell enthält einen Kopierknopf; die Seite muss dafür copy-text.js laden:
+     <script src="{{ url_for('static', filename='copy-text.js') }}"></script> #}
+
+{# Teleskop: Kurzname wie in der Beobachtungsdatenbank, voller Name mit Kamera im Tooltip #}
+{% macro telescope_cell(telescope) %}
+<td class="text-nowrap order-telescope"{% if telescope %} title="{{ telescope.full_label }}"{% endif %}>{{ telescope.short_label if telescope else '-' }}</td>
+{% endmacro %}
+
+{# Koordinaten zweizeilig mit Einheiten: RA (h m s) und Dec (° ′ ″), daneben ein Knopf, der
+   sie im Format der Aufnahmesoftware kopiert; "*RA"/"*Dec", wenn der Antragsteller sie selbst
+   eingegeben hat. pos: ObservationRequestPosition #}
+{% macro coordinates_cell(pos) %}
+<td class="text-nowrap order-coordinates"{% if pos.has_own_coordinates %} title="Eigene Koordinaten des Antragstellers"{% endif %}>
+    {% for label, text in pos.coordinates_lines %}
+    <div>{% if label %}<span class="text-muted">{{ '*' if pos.has_own_coordinates }}{{ label }}</span> {% endif %}{{ text }}
+        {%- if loop.first and pos.coordinates_text %}
+        <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline text-secondary copy-text"
+                data-copy="{{ pos.coordinates_text }}" title="Koordinaten kopieren ({{ pos.coordinates_text }})"
+                aria-label="Koordinaten kopieren"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+        {%- endif %}</div>
+    {% else %}-{% endfor %}
+</td>
+{% endmacro %}
+
+{# Mosaik als Symbol mit Panel-Nummer wie in der Beobachtungsdatenbank; leer ohne Mosaik.
+   rows: Zeilen eines Blocks; Mosaik, wenn eine Zeile es markiert oder die erste ein Panel hat #}
+{% macro mosaic_cell(rows) %}
+{% set head = rows[0] %}
+<td class="text-center text-nowrap">
+    {% if rows | selectattr('mosaic') | list or (head.mosaic_panel or 0) > 0 %}
+    <span class="text-primary" title="Mosaik{{ ', Panel %s' % head.mosaic_panel if head.mosaic_panel else '' }}"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>{% if head.mosaic_panel %}&nbsp;{{ head.mosaic_panel }}{% endif %}<span class="visually-hidden">Mosaik</span></span>
+    {% endif %}
+</td>
+{% endmacro %}
+
+{# Hinweis unter der Tabelle, wenn eine Position eigene Koordinaten hat.
+   positions: Positionen, die in der Tabelle stehen (z. B. die erste Zeile je Block) #}
+{% macro own_coordinates_note(positions) %}
+{% if positions | selectattr('has_own_coordinates') | list %}
+<p class="small text-muted">(*) bzw. *RA/*Dec: Eigene Koordinaten des Antragstellers, bitte genau einhalten.</p>
+{% endif %}
+{% endmacro %}

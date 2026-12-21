@@ -1,36 +1,28 @@
 {% extends "layout.html" %}
+{% from "order_header.html" import order_header, order_remarks %}
+{% from "position_cells.html" import telescope_cell, coordinates_cell, mosaic_cell, own_coordinates_note %}
 {% block content %}
 
-<h2>Antrag zum {{ order.request_date.strftime('%d.%m.%Y') }}</h2>
-<p>Antragssteller: {{ user.display_name() if user else '-' }}</p>
-<p>Poweruser: {{ pu_user.display_name() if pu_user else '-' }}</p>
-<p>Sternwarte: {{ observatory.name if observatory else '-' }}, {{ observatory.site.name if observatory and observatory.site else '-' }}</p>
-<p>Datum: {{ reservation or 'unknown' }}
-    !
-    {# Was gibt es hier noch außer Reservierungen? #}
-    {% if reservation %}
-    <a class="btn btn-sm btn-link p-0 align-baseline"
-       href="{{ url_for('orders.download_reservation_ical', order_id=order.id) }}"
-       title="Reservierung als iCalendar herunterladen" aria-label="Reservierung als iCalendar herunterladen">
-       <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-    </a>
-    {% endif %}
-</p>
-<p><a href="{{ url_for('orders.status_flow') }}" title="Ablauf der Antragsstati">Status <i class="bi bi-question-circle"></i></a>: {{ order.status_label }}</p>
+{{ order_header(order, header) }}
+{{ order_remarks(header) }}
 
-<h3>Objekt- und Belichtungsdaten</h3>
-<table class="table table-bordered table-striped table-hover">
+{# Positionen, eine Tabellenzeile je Block #}
+<section class="order-blocks">
+<h4>Objekt- und Belichtungsdaten</h4>
+<div class="table-responsive">
+<table class="table table-sm table-bordered table-striped table-hover align-middle small">
     <thead>
-        <tr>
+        <tr class="text-nowrap">
+            <th title="Block">#</th>
             <th>Teleskop</th>
-            <th>Filterset</th>
             <!-- <th>Rubrik</th> Nr183 unnötige Spaten -->
             <th>Objekt</th>
             <th>Koordinaten</th>
+            <th title="Mosaik">M.</th>
             <!-- <th>Sperre</th> Nr183 unnötige Spaten -->
-            <th>Anzahl Bilder</th>
-            <th>Bel. Zeit</th>
-            <th>Mosaik</th>
+            <th>Filter</th>
+            <th title="Bildanzahl">Anzahl</th>
+            <th title="Einzelbelichtung in Sekunden">Bel. [s]</th>
             <!-- <th>Startzeit</th>
             <th>Gain</th>
             <th>Offset</th>
@@ -38,37 +30,41 @@
             <th>Fokussieren</th> Nr183 unnötige Spaten -->
         </tr>
     </thead>
-    {% for order_pos in order_position %}
-        <tr>
-            <td>{{order_pos.telescope.name}}</td>
-            <td>{{order_pos.filterset.name}}</td>
-            <!-- <td>{{order_pos.target_objecttype}}</td> Nr183 unnötige Spaten -->
+    <tbody>
+    {% for rows in position_blocks %}
+        {% set b = loop.index0 %}
+        {% set head = rows[0] %}
+        {# eine Tabellenzeile je Block wie in der Beobachtungsdatenbank: Teleskop, Objekt,
+           Koordinaten und Mosaik gehören zum Block (Werte aus der ersten Zeile), Filter,
+           Anzahl und Belichtung stehen je Zeile untereinander in einer Zelle #}
+        <tr data-block="{{ b }}">
+            <td class="text-center fw-bold">{{ b + 1 }}</td>
+            {{ telescope_cell(head.telescope) }}
+            <!-- <td>{{head.target_objecttype}}</td> Nr183 unnötige Spaten -->
             {# "(*)" hinter dem Objektnamen: eigene Koordinaten des Antragstellers #}
-            <td>{{ order_pos.target_label }}</td>
-            <td>{{ order_pos.coordinates_text or '-' }}</td>
-            <!-- <td> {{ '✓' if order_pos.target_coordinates_lock == '1' else '✗' }} </td> Nr183 unnötige Spaten -->
-            <td>{{order_pos.exposure_count}}</td>
-            <td>{{order_pos.exposure_time}}</td>
-            <td class="text-center">{{ "✓" if order_pos.mosaic else "" }}</td>
-            <!-- <td>{{ order_pos.exposure_starttime('%H:%M') if order_pos.exposure_starttime else '-' }}</td>
-            <td>{{order_pos.exposure_gain}}</td>
-            <td>{{order_pos.exposure_offset}}</td>
-            <td>{{order_pos.exposure_dither}}</td>
-            <td>{{order_pos.exposure_focus}}</td> Nr183 unnötige Spaten -->
+            <td class="text-nowrap">{{ head.target_label }}</td>
+            {{ coordinates_cell(head) }}
+            {{ mosaic_cell(rows) }}
+            <!-- <td> {{ '✓' if head.target_coordinates_lock == '1' else '✗' }} </td> Nr183 unnötige Spaten -->
+            <td class="text-nowrap order-filters">{% for order_pos in rows %}<div>{{ order_pos.filterset.name if order_pos.filterset else '-' }}</div>{% endfor %}</td>
+            <td class="text-end">{% for order_pos in rows %}<div>{{ order_pos.exposure_count }}</div>{% endfor %}</td>
+            <td class="text-end">{% for order_pos in rows %}<div>{{ order_pos.exposure_time }}</div>{% endfor %}</td>
+            <!-- Startzeit, Gain, Offset, Dithern, Fokussieren: Nr183 unnötige Spaten -->
         </tr>
     {% endfor %}
-    <tbody>
+    </tbody>
 </table>
-{% if order_position | selectattr('has_own_coordinates') | list %}
-<p class="small text-muted">(*) Eigene Koordinaten des Antragstellers, bitte genau einhalten.</p>
-{% endif %}
-<br>
+</div>
+{{ own_coordinates_note(position_blocks | map('first')) }}
+</section>
 
-{% if can_edit %}
-<a class="btn btn-primary" href="{{ url_for('orders.edit_order_pos', order_id=order.id) }}">
-    <i class="bi bi-pencil" aria-hidden="true"></i> Bearbeiten
-</a>
-{% endif %}
-<button type="button" class="btn btn-secondary" onclick="history.back();">Zurück</button>
+{# Aktionen unten links wie in der Bearbeiten-Ansicht (edit_order_pos.html) #}
+<div class="mt-3">
+  {% if can_edit %}
+  <a class="btn btn-primary" href="{{ url_for('orders.edit_order_pos', order_id=order.id) }}">Bearbeiten</a>
+  {% endif %}
+  <button type="button" class="btn btn-secondary" onclick="history.back();">Zurück</button>
+</div>
 
+<script src="{{ url_for('static', filename='copy-text.js') }}"></script>
 {% endblock content %}
