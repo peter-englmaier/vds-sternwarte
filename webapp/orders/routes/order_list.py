@@ -13,7 +13,7 @@ from flask_login import current_user, login_required
 
 from webapp.model.db import User, ObservationRequest, ObservatoryReservation
 from webapp.orders import orders  # blueprint object
-from webapp.orders.constants import ORDER_STATUS_LABELS, ORDER_STATUS_CREATED, ORDER_STATUS_REJECTED, USER_ROLE_USER
+from webapp.orders.constants import ORDER_STATUS_CREATED, ORDER_STATUS_REJECTED, USER_ROLE_USER
 from webapp.orders.orderservices import copy_order_service, delete_order_service
 from webapp.users.utils import role_required
 from webapp.orders.feedbackservice import copy_due_feedback
@@ -31,15 +31,15 @@ def show_orders():
     """Show the orders of the current user.
 
     Only orders whose request date is at most three days in the past are listed.
-    For the template, each order gets ``status_label``, ``date_is_reserved``,
-    ``date_info`` and, if a poweruser is assigned, ``poweruser_name``.
+    For the template, each order gets ``date_is_reserved``, ``date_info`` and,
+    if a poweruser is assigned, ``poweruser_name``; the status text comes from
+    ``ObservationRequest.status_label``.
 
     :return: rendered ``orders.html``.
     """
     cutoff_date = date.today() - timedelta(days=3)
     user_orders = ObservationRequest.query.filter_by(user_id=current_user.id).filter(ObservationRequest.source_request_id.is_(None), ObservationRequest.request_date >= cutoff_date).order_by(ObservationRequest.request_date.desc()).all()
     for order in user_orders:
-        order.status_label = ORDER_STATUS_LABELS.get(order.status, "??")
         reservation = ObservatoryReservation.query.filter_by(observation_request_id=order.id).first();
         if reservation:
             order.date_is_reserved = True
@@ -130,11 +130,6 @@ def get_pending_feedback_orders():
     )
 
     for feedback in feedback_orders:
-        feedback.status_label = ORDER_STATUS_LABELS.get(
-            feedback.status,
-            "??",
-        )
-
         poweruser = (
             db.session.get(User, feedback.request_poweruser_id)
             if feedback.request_poweruser_id is not None

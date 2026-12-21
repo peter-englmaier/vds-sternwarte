@@ -955,7 +955,7 @@ def order_header(order):
         'observatory': observatory,
         'night': reservation['night'] if reservation else request_night,
         'reservation': reservation,
-        'status_label': ORDER_STATUS_LABELS.get(order.status, '??'),
+        'status_label': order.status_label,
         # Antragstyp als Text ("B" -> "Beobachtung"); unbekannte Typen unverändert
         'request_type_label': dict(REQUEST_CHOICES).get(order.request_type, order.request_type),
         'remark_lines': remark_lines,

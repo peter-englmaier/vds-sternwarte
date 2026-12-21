@@ -104,7 +104,7 @@ def approver_assign_poweruser():
     if order.status not in ASSIGNABLE_STATUSES:
         return f'<span id="pu-assign-feedback-{safe_order_id}" class="text-danger ms-2">In diesem Status kann kein Poweruser zugewiesen werden</span>'
     pu_user = User.query.get(poweruser_user_id)
-    if pu_user is None or not pu_user.has_role('poweruser'):
+    if pu_user is None or not pu_user.has_role(USER_ROLE_POWERUSER):
         return f'<span id="pu-assign-feedback-{safe_order_id}" class="text-danger ms-2">Der gewählte Benutzer ist kein Poweruser</span>'
 
     try:
@@ -170,7 +170,7 @@ def approve_order(order_id):
     order_head = ObservationRequest.query.get(order_id)
     user=User.query.get(order_head.user_id)
     reservation = ObservatoryReservation.query.filter_by(observation_request_id=order_id).first();
-    is_pu = user.has_role('poweruser')
+    is_pu = user.has_role(USER_ROLE_POWERUSER)
     done = False
     try:
         if is_pu:

@@ -37,7 +37,7 @@
     >
         <i class="bi bi-pencil"></i>
     </a>
-    {% if current_user.has_role('poweruser')
+    {% if current_user.has_role(CONSTANTS.USER_ROLE_POWERUSER)
       and feedback.request_poweruser_id == current_user.id %}
     <button
         type="button"

@@ -38,19 +38,19 @@
 	<br>
 	<li><b>Welche Rollen habe ich?</b>
 		<br>
-		{% if current_user.has_role("admin") %}
+		{% if current_user.has_role(CONSTANTS.USER_ROLE_ADMIN) %}
 		<a>admin </a>
 		{% endif %}
-		{% if current_user.has_role("poweruser") %}
+		{% if current_user.has_role(CONSTANTS.USER_ROLE_POWERUSER) %}
 		<a>poweruser </a>
 		{% endif %}
-		{% if current_user.has_role("approver") %}
+		{% if current_user.has_role(CONSTANTS.USER_ROLE_APPROVER) %}
 		<a>approver </a>
 		{% endif %}
-		{% if current_user.has_role("user") %}
+		{% if current_user.has_role(CONSTANTS.USER_ROLE_USER) %}
 		<a>user </a>
 		{% endif %}
-		{% if current_user.has_role("guest") %}
+		{% if current_user.has_role(CONSTANTS.USER_ROLE_GUEST) %}
 		<a>guest </a>
 		{% endif %}
 	</li>
