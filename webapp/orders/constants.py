@@ -93,3 +93,5 @@ REQUEST_CHOICES = [
 ]
 
 REQUEST_CHOICES_LABELS = dict(ORDER_STATUS_CHOICES)
+# Anzeige für eine fehlende Person (z. B. Rückmeldung ohne PowerUser)
+UNKNOWN_PERSON_LABEL = 'Unbekannt'

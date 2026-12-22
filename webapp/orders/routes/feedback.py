@@ -18,6 +18,7 @@ from webapp.orders import orders
 from webapp.orders.constants import (
     ORDER_STATUS_STATISTICS_OPEN,
     ORDER_STATUS_DOCUMENTED,
+    USER_ROLE_ADMIN,
     USER_ROLE_POWERUSER,
     USER_ROLE_USER,
 )
@@ -359,8 +360,11 @@ def edit_observation_feedback(feedback_id):
             404,
             description='Dieser Datensatz ist keine Rückmeldungskopie.',
         )
- 
-    if feedback.user_id != current_user.id:
+
+    # Korrigieren dürfen Antragsteller und Admins; zusammen mit dem Status ist das
+    # can_edit_feedback (Stift in der Beobachtungsdatenbank). Erst 403, damit Fremde
+    # nichts über den Status erfahren.
+    if feedback.user_id != current_user.id and not current_user.has_role(USER_ROLE_ADMIN):
         abort(403)
 
     if feedback.status != ORDER_STATUS_DOCUMENTED:

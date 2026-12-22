@@ -2,12 +2,12 @@
 
 Die App fragt die Nextcloud direkt per WebDAV (PROPFIND, Depth 1) ab.
 Neben der Python-Standardbibliothek ist nur defusedxml nötig (sicheres XML-Parsing).
-Die App bzw. der Container muss <nextcloud.sternfreunde.de> über HTTPS erreichen können.
+Die App bzw. der Container muss die Nextcloud über HTTPS erreichen können.
 
 Konfiguration (config.json oder Umgebungsvariablen mit Präfix FLASK_):
 
-    LIGHTS_WEBDAV_URL       z. B. https://nextcloud.sternfreunde.de/remote.php/dav/
-                            files/shareuser-vds/VdS_Remote-Sternwarte/
+    LIGHTS_WEBDAV_URL       z. B. https://nextcloud.example/remote.php/dav/
+                            files/<benutzer>/<ordner>/
                             oder ein lokaler Ordner, z. B. file:///data/lights/
                             (dann ohne WebDAV, direkt aus dem Dateisystem;
                             USER/PASSWORD werden nicht verwendet)
@@ -15,6 +15,9 @@ Konfiguration (config.json oder Umgebungsvariablen mit Präfix FLASK_):
     LIGHTS_WEBDAV_PASSWORD  Nextcloud-App-Passwort (nur Leserechte)
     LIGHTS_CACHE_SECONDS    Gültigkeit eines Ordnerinhalts im Cache in Sekunden (Standard 3600)
     LIGHTS_CACHE_MAX_ENTRIES  Höchstzahl der Ordner im Cache (Standard 500)
+    LIGHTS_BROWSE_URL       Anfang der Links zur Nextcloud-Dateiansicht, z. B.
+                            https://nextcloud.example/apps/files/?dir=/<ordner>/;
+                            leer: Lights-Pfade ohne Link
 
 Meldungen des Caches gehen an den Logger webapp.lights_cache; sein Level kommt aus
 LOG_LEVEL bzw. LOG_LEVELS (siehe webapp/logging_setup.py), z. B.
@@ -90,6 +93,29 @@ class FolderListing:
     folder_files: dict = field(default_factory=dict)
     fits_count: int = 0
     other_count: int = 0
+
+
+def browse_url(path):
+    """Link zu einem Lights-Ordner in der Nextcloud-Dateiansicht.
+
+    Parameters
+    ----------
+    path : str or None
+        Ordner relativ zum Wurzelordner, wie in ``lights_path`` gespeichert.
+
+    Returns
+    -------
+    str or None
+        ``LIGHTS_BROWSE_URL`` mit angehängtem, URL-kodiertem Pfad; None ohne Pfad
+        oder ohne Einstellung. Ein fehlender Schrägstrich am Ende der Einstellung
+        wird ergänzt.
+    """
+    base = current_app.config.get('LIGHTS_BROWSE_URL')
+    if not path or not base:
+        return None
+    if not base.endswith('/'):
+        base += '/'
+    return base + urllib.parse.quote(path.lstrip('/'))
 
 
 def normalize_path(path):
