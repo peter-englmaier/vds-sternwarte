@@ -44,7 +44,21 @@ POSITION_COLUMNS = tuple(
 )
 
 
-def copy_due_feedback(user_id=None):
+def copy_due_feedback(user_id=None, poweruser_id=None):
+    """Fällige vergangene Anträge als offene Beobachtungsrückmeldung kopieren.
+
+    Parameters
+    ----------
+    user_id : int, optional
+        Nur Anträge dieses Antragstellers.
+    poweruser_id : int, optional
+        Nur Anträge, bei denen dieser Benutzer als PowerUser eingetragen ist.
+
+    Returns
+    -------
+    int
+        Anzahl der angelegten Rückmeldungen.
+    """
     feedback_copy = aliased(ObservationRequest)
     query = ObservationRequest.query.filter(
         ObservationRequest.source_request_id.is_(None),
@@ -73,6 +87,11 @@ def copy_due_feedback(user_id=None):
     if user_id is not None:
         query = query.filter(
             ObservationRequest.user_id == user_id
+        )
+
+    if poweruser_id is not None:
+        query = query.filter(
+            ObservationRequest.request_poweruser_id == poweruser_id
         )
 
     copied = 0

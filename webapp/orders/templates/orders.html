@@ -1,4 +1,27 @@
 {% extends "layout.html" %}
+
+{# Knopf „Ausgefallen melden“: öffnet #cancelObservationModal; nur für den eingetragenen PowerUser #}
+{% macro cancel_button(feedback) %}
+    {% if current_user.has_role(CONSTANTS.USER_ROLE_POWERUSER)
+      and feedback.request_poweruser_id == current_user.id %}
+    <button
+        type="button"
+        class="btn btn-sm btn-warning"
+        data-bs-toggle="modal"
+        data-bs-target="#cancelObservationModal"
+        data-cancel-url="{{ url_for(
+            'orders.cancel_observation_feedback',
+            feedback_id=feedback.id
+        ) }}"
+        data-observation-date="{{ feedback.request_date.strftime('%d.%m.%Y') }}"
+        title="Beobachtung als ausgefallen melden"
+        aria-label="Beobachtung als ausgefallen melden"
+    >
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+    </button>
+    {% endif %}
+{% endmacro %}
+
 {% block content %}
 
 {% if pending_feedback_orders %}
@@ -37,24 +60,7 @@
     >
         <i class="bi bi-pencil"></i>
     </a>
-    {% if current_user.has_role(CONSTANTS.USER_ROLE_POWERUSER)
-      and feedback.request_poweruser_id == current_user.id %}
-    <button
-        type="button"
-        class="btn btn-sm btn-warning"
-        data-bs-toggle="modal"
-        data-bs-target="#cancelObservationModal"
-        data-cancel-url="{{ url_for(
-            'orders.cancel_observation_feedback',
-            feedback_id=feedback.id
-        ) }}"
-        data-observation-date="{{ feedback.request_date.strftime('%d.%m.%Y') }}"
-        title="Beobachtung als ausgefallen melden"
-        aria-label="Beobachtung als ausgefallen melden"
-    >
-        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-    </button>
-    {% endif %}
+    {{ cancel_button(feedback) }}
                 </td>
 
                 <td>{{ feedback.status_label }}</td>
@@ -66,6 +72,48 @@
                 <td>{{ feedback.observatory_name }}</td>
                 <td>{{ feedback.poweruser_name or '-' }}</td>
                 <td>{{ feedback.request_type }}</td>
+                <td>{{ feedback.remark or '-' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{# PowerUser: offene Rückmeldungen fremder Anträge, die er betreut hat; nur Ausfall melden,
+   bestätigen oder korrigieren kann sie nur der Antragsteller #}
+{% if poweruser_feedback_orders %}
+<h2>Offene Rückmeldungen deiner betreuten Beobachtungen</h2>
+
+<p>
+    Ist eine dieser Beobachtungen ausgefallen, kannst du sie hier als ausgefallen melden.
+    Bestätigen oder korrigieren kann die Rückmeldung nur der Antragsteller.
+</p>
+
+<div class="table-responsive poweruser-feedback">
+    <table class="table table-bordered table-striped table-hover">
+        <thead>
+            <tr>
+                <th>Rückmeldung</th>
+                <th>Datum</th>
+                <th>Observatorium</th>
+                <th>Antragsteller</th>
+                <th>Anmerkungen</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for feedback in poweruser_feedback_orders %}
+            <tr>
+                <td>
+                    <a href="{{ url_for('orders.show_order_positions', order_id=feedback.source_request_id) }}"
+                       class="btn btn-sm btn-secondary" title="Antrag anzeigen" aria-label="Antrag anzeigen">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                    {{ cancel_button(feedback) }}
+                </td>
+                <td>{{ feedback.request_date.strftime('%d.%m.%Y') }}</td>
+                <td>{{ feedback.observatory_name or '-' }}</td>
+                <td>{{ feedback.applicant_name or '-' }}</td>
                 <td>{{ feedback.remark or '-' }}</td>
             </tr>
             {% endfor %}

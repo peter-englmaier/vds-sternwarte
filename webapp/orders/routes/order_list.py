@@ -13,7 +13,7 @@ from flask_login import current_user, login_required
 
 from webapp.model.db import User, ObservationRequest, ObservatoryReservation
 from webapp.orders import orders  # blueprint object
-from webapp.orders.constants import ORDER_STATUS_CREATED, ORDER_STATUS_REJECTED, USER_ROLE_USER
+from webapp.orders.constants import ORDER_STATUS_CREATED, ORDER_STATUS_REJECTED, USER_ROLE_POWERUSER, USER_ROLE_USER
 from webapp.orders.orderservices import copy_order_service, delete_order_service
 from webapp.users.utils import role_required
 from webapp.orders.feedbackservice import copy_due_feedback
@@ -54,6 +54,11 @@ def show_orders():
     # Beim Seitenaufruf passende vergangene Anträge einmalig übernehmen.
     copy_due_feedback(user_id=current_user.id)
 
+    # Ein PowerUser meldet Ausfälle auch für die Anträge, die er betreut hat.
+    is_poweruser = current_user.has_role(USER_ROLE_POWERUSER)
+    if is_poweruser:
+        copy_due_feedback(poweruser_id=current_user.id)
+
     # Alle noch offenen Rückmeldungen des angemeldeten Nutzers laden.
     pending_feedback_orders = get_pending_feedback_orders()
 
@@ -62,6 +67,7 @@ def show_orders():
         title="Teleskopzeit Beantragung",
         orders=user_orders,
         pending_feedback_orders=pending_feedback_orders,
+        poweruser_feedback_orders=get_poweruser_feedback_orders() if is_poweruser else [],
     )
 
 
@@ -113,6 +119,39 @@ def delete_order(order_id):
     rc, message = delete_order_service(order_id)
     flash(message, "success" if rc == 0 else "danger")
     return redirect("/orders")
+
+def get_poweruser_feedback_orders():
+    """Offene Rückmeldungen fremder Anträge, bei denen der angemeldete Benutzer PowerUser ist.
+
+    Eigene Anträge stehen schon in ``get_pending_feedback_orders`` und fehlen hier.
+    Für das Template bekommt jede Rückmeldung ``applicant_name``; das Observatorium
+    liefert die Beziehung ``observatory_name``.
+
+    Returns
+    -------
+    list of ObservationRequest
+        Neueste zuerst.
+    """
+    feedback_orders = (
+        ObservationRequest.query
+        .filter(
+            ObservationRequest.request_poweruser_id == current_user.id,
+            ObservationRequest.user_id != current_user.id,
+            ObservationRequest.status == ORDER_STATUS_STATISTICS_OPEN,
+        )
+        .order_by(
+            ObservationRequest.request_date.desc(),
+            ObservationRequest.id.desc(),
+        )
+        .all()
+    )
+
+    for feedback in feedback_orders:
+        applicant = db.session.get(User, feedback.user_id)
+        feedback.applicant_name = applicant.display_name() if applicant else None
+
+    return feedback_orders
+
 
 def get_pending_feedback_orders():
     feedback_orders = (

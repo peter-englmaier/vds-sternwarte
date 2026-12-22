@@ -35,8 +35,8 @@
 | /orders/&lt;int:order_id&gt;/positions | GET | [orders/routes/order_positions.py](../webapp/orders/routes/order_positions.py) | orders.show_order_positions | [orders/templates/order_positions.html](../webapp/orders/templates/order_positions.html) |
 | /orders/&lt;int:order_id&gt;/reservation.ics | GET | [orders/routes/order_positions.py](../webapp/orders/routes/order_positions.py) | orders.download_reservation_ical | – |
 | /orders/astronomical_night | GET | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_astronomical_night | – |
-| /orders/catalogue_search | GET | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_catalogue_search | – |
 | /orders/calendar_day | GET | [orders/routes/calendar_day.py](../webapp/orders/routes/calendar_day.py) | orders.calendar_day | [orders/templates/_calendar_day.html](../webapp/orders/templates/_calendar_day.html) |
+| /orders/catalogue_search | GET | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_catalogue_search | – |
 | /orders/get_filtersets | POST | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_filtersets | – |
 | /orders/get_telescopes/&lt;int:observatory_id&gt; | GET | [orders/routes/api.py](../webapp/orders/routes/api.py) | orders.get_telescopes | – |
 | /orders/show_calendar | GET | [orders/routes/calendar.py](../webapp/orders/routes/calendar.py) | orders.show_calendar | – |
