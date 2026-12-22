@@ -1,232 +1,390 @@
 {% extends "layout.html" %}
 
+{# breite Tabelle: volle Fensterbreite statt fester Containerbreite #}
+{% block main_container %}container-fluid{% endblock %}
+
+{# Wert anzeigen, leere Werte als „–“ #}
 {% macro value_or_dash(value) -%}
     {{ value if value is not none and value != '' else '–' }}
 {%- endmacro %}
 
+{# Aktions-Symbole: Originalantrag anzeigen, Rückmeldung korrigieren.
+   Korrigieren dürfen Admins und der AS, nur Rückmeldungen zu einem Antrag (can_edit). #}
+{% macro edit_button(feedback) -%}
+    <div class="d-flex obs-icon-btns">
+    {% if feedback.source_request_id %}
+    <a
+        href="{{ url_for('orders.show_order_positions', order_id=feedback.source_request_id) }}"
+        class="btn btn-sm btn-outline-secondary obs-icon-btn"
+        title="Ursprünglichen Antrag anzeigen"
+        aria-label="Ursprünglichen Antrag anzeigen"
+    >
+        <i class="bi bi-file-earmark-text"></i>
+    </a>
+    {% else %}
+    {# Platzhalter, damit der Stift immer in derselben Spalte steht #}
+    <span class="btn btn-sm btn-outline-secondary obs-icon-btn invisible" aria-hidden="true"><i class="bi bi-file-earmark-text"></i></span>
+    {% endif %}
+    {% if can_edit(feedback) %}
+    <a
+        href="{{ url_for('orders.edit_observation_feedback', feedback_id=feedback.id) }}"
+        class="btn btn-sm btn-outline-secondary obs-icon-btn"
+        title="Rückmeldung korrigieren"
+        aria-label="Rückmeldung korrigieren"
+    >
+        <i class="bi bi-pencil"></i>
+    </a>
+    {% endif %}
+    </div>
+{%- endmacro %}
+
+{# Zusammenfassung einer Tabellenzeile für die Hover-Karte #}
+{% macro row_info(feedback, entry) -%}
+    {% set observatory = observatory_titles.get(feedback.request_observatory_id) %}
+    {% set remarks = remark_lines(feedback) %}
+    <template class="obs-row-info"><dl>
+        <dt>Datum</dt><dd>{{ feedback.request_date.strftime('%d.%m.%Y') }}</dd>
+        {% if entry %}
+        <dt>Objekt</dt><dd>{{ value_or_dash(entry.target) }}</dd>
+        <dt>Rubrik</dt><dd>{{ value_or_dash(entry.target_objecttype) }}</dd>
+        {% else %}
+        <dt>Objekt</dt><dd>Keine Aufnahmezeilen vorhanden</dd>
+        {% endif %}
+        <dt>Observatorium</dt><dd>{{ value_or_dash(observatory) }}</dd>
+        {% if entry %}
+        <dt>Teleskop</dt><dd>{{ telescope_titles.get(entry.telescope_id, '–') }}</dd>
+        <dt>Mosaik</dt><dd>{% if entry.mosaic %}Ja{% if entry.mosaic_panel is not none %}, Panel {{ entry.mosaic_panel }}{% endif %}{% else %}Nein{% endif %}</dd>
+        <dt>Aufnahmen</dt><dd>
+            {% for name, count, exptime in entry.filters %}
+            <div>{{ name }}: {{ count if count is not none else '?' }} × {{ exptime if exptime is not none else '?' }} s</div>
+            {% else %}–{% endfor %}
+            {% if entry.filters | length > 1 and entry.exposure_count is not none %}<div class="text-muted">Summe: {{ entry.exposure_count }} Bilder</div>{% endif %}
+        </dd>
+        {% endif %}
+        <dt>Antragsteller</dt><dd>{{ value_or_dash(users.get(feedback.user_id)) }}</dd>
+        <dt>Operator</dt><dd>{{ users.get(feedback.request_poweruser_id) or 'Unbekannt' }}</dd>
+        {% if entry and entry.lights_paths %}
+        <dt>Verzeichnis</dt><dd>{% for path in entry.lights_paths %}<div>{{ path }}</div>{% endfor %}</dd>
+        {% endif %}
+        {% if remarks %}
+        <dt>Bemerkung</dt><dd>{% for line in remarks %}<div>{{ line }}</div>{% endfor %}</dd>
+        {% endif %}
+    </dl></template>
+{%- endmacro %}
+
+{# Initialen einer Person für die Tabelle („Tim Struppi“ → „TS“), leer als „–“; voller Name im Tooltip #}
+{% macro initials(name) -%}
+    {%- if name -%}
+    <abbr title="{{ name }}" class="text-decoration-none">{{ name.split() | map('first') | join | upper }}</abbr>
+    {%- else -%}–{%- endif -%}
+{%- endmacro %}
+
+{# Spaltenfilter wie in Excel: Auswahlliste der Werte einer Spalte #}
+{% macro column_filter(fkey, skey=None) -%}
+    {% set selected = column_filters.get(fkey) %}
+    {% set active = selected or (fkey == 'date' and (date_from or date_to)) %}
+    <div class="dropdown d-inline-block obs-cf" data-column="{{ fkey }}">
+        <button type="button"
+                class="btn btn-link p-0 ms-1 obs-cf-toggle{% if active %} active{% endif %}"
+                data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                data-bs-popper-config='{"strategy":"fixed","modifiers":[{"name":"flip","enabled":false}]}'
+                aria-expanded="false"
+                title="{{ 'Gefiltert – klicken zum Ändern' if active else 'Filtern' }}"
+                aria-label="{{ column_filter_labels[fkey] }} filtern">
+            <i class="bi {{ 'bi-funnel-fill' if active else 'bi-funnel' }}"></i>
+        </button>
+        <div class="dropdown-menu p-2 obs-cf-menu">
+            {% if skey %}
+            {% set default_desc = sort_desc_default[skey] %}
+            <button type="button" class="dropdown-item obs-cf-sort"
+                    data-sort="{{ skey }}" data-rev="{{ '1' if default_desc else '' }}">
+                <i class="bi bi-sort-up me-2"></i>Aufsteigend sortieren
+            </button>
+            <button type="button" class="dropdown-item obs-cf-sort"
+                    data-sort="{{ skey }}" data-rev="{{ '' if default_desc else '1' }}">
+                <i class="bi bi-sort-down me-2"></i>Absteigend sortieren
+            </button>
+            <hr class="dropdown-divider">
+            {% endif %}
+            {% if fkey == 'date' %}
+            {# Zeitraum: von und bis in einer Zeile, damit das Menü niedrig bleibt #}
+            <div class="obs-cf-range mt-2">
+                <span>von</span>
+                <input type="date" class="form-control form-control-sm obs-cf-from"
+                       value="{{ date_from.isoformat() if date_from else '' }}" aria-label="Datum von">
+                <span>bis</span>
+                <input type="date" class="form-control form-control-sm obs-cf-to"
+                       value="{{ date_to.isoformat() if date_to else '' }}" aria-label="Datum bis">
+            </div>
+            {% endif %}
+            {% if fkey in flag_choices %}
+            {# Aktion, Mosaik: unabhängige Häkchen; gewählt = nur Zeilen mit diesem Merkmal #}
+            <div class="mt-2">
+                {% for flag in flag_choices[fkey] %}
+                <label class="obs-cf-item">
+                    <input type="checkbox" class="form-check-input obs-cf-flag" value="{{ flag }}"
+                           {% if selected and flag in selected %}checked{% endif %}>
+                    <span>{{ flag }}</span>
+                </label>
+                {% endfor %}
+            </div>
+            {% else %}
+            <input type="search" class="form-control form-control-sm my-2 obs-cf-search"
+                   placeholder="Suchen" aria-label="Werte durchsuchen" autocomplete="off">
+            <label class="obs-cf-item fw-semibold">
+                <input type="checkbox" class="form-check-input obs-cf-all"{% if not selected %} checked{% endif %}>
+                (Alle auswählen)
+            </label>
+            <div class="obs-cf-list">
+                {% for value in column_options[fkey] %}
+                <label class="obs-cf-item">
+                    <input type="checkbox" class="form-check-input obs-cf-value" value="{{ value }}"
+                           {% if not selected or value in selected %}checked{% endif %}>
+                    <span>{{ value }}</span>
+                </label>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="d-flex justify-content-end gap-2 mt-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary me-auto obs-cf-clear"
+                        title="Filter aus „{{ column_filter_labels[fkey] }}“ löschen und schließen">Löschen</button>
+                <button type="button" class="btn btn-sm btn-primary obs-cf-ok">OK</button>
+                <button type="button" class="btn btn-sm btn-secondary obs-cf-cancel">Abbrechen</button>
+            </div>
+        </div>
+    </div>
+{%- endmacro %}
+
+{# Spaltenkopf mit Sortier-Link (skey) und Spaltenfilter (fkey) #}
+{% macro col_th(label, skey=None, fkey=None, title='') -%}
+    {% set active = skey and skey == sort %}
+    <th scope="col"{% if title %} title="{{ title }}"{% endif %}
+        {% if active %}aria-sort="{{ 'descending' if descending else 'ascending' }}"{% endif %}>
+        {% if skey %}
+        <a href="{{ url_for('main.observation_database', **sort_url_args(skey)) }}"
+           class="obs-sort-head{% if active %} active{% endif %}"
+           data-sort="{{ skey }}" data-rev="{{ '1' if active and not reverse_order else '' }}"
+           onclick="return obsSortBy(this)">
+            {{ label }}{% if active %} <i class="bi {{ 'bi-caret-down-fill' if descending else 'bi-caret-up-fill' }}"></i>{% endif %}
+        </a>
+        {% else %}
+        {{ label }}
+        {% endif %}
+        {% if fkey %}{{ column_filter(fkey, skey) }}{% endif %}
+    </th>
+{%- endmacro %}
+
 {% block content %}
 
-<h2>Beobachtungsdatenbank</h2>
+<link rel="stylesheet" href="{{ url_for('static', filename='observation-database.css') }}">
 
-<p>
-    Abgeschlossene Beobachtungsrückmeldungen aller Antragsteller.
-    <br>
-    <strong>{{ selected_month_label }}</strong>:
-    {{ feedbacks | length }} Rückmeldungen
-</p>
 
-<div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+<div class="obs-toolbar">
 
-    <div>
-        <form
-            method="get"
-            action="{{ url_for('main.observation_database') }}"
-            class="d-flex flex-wrap align-items-center gap-2 mb-3"
-        >
-            <label for="observation-year">Jahr:</label>
+<form
+    class="obs-filters"
+    method="get"
+    action="{{ url_for('main.observation_database') }}"
+    hx-get="{{ url_for('main.observation_database') }}"
+    hx-target="#observation-results"
+    hx-select="#observation-results"
+    hx-select-oob="#obs-summary"
+    hx-swap="outerHTML"
+    hx-push-url="true"
+    hx-trigger="change, input from:#observation-search delay:300ms, submit"
+    {# neue Anfrage bricht eine laufende ab: sonst geht z. B. "Filter zurücksetzen"
+       verloren, wenn das Suchfeld beim Klick noch ein change-Ereignis auslöst #}
+    hx-sync="this:replace"
+    hx-indicator="#observation-results"
+>
+    <input
+        type="search"
+        id="observation-search"
+        name="q"
+        value="{{ search }}"
+        class="form-control form-control-sm"
+        placeholder="Suche: Objekt, Rubrik, Personen, Verzeichnis, Bemerkung …"
+        aria-label="Suche nach Objekt, Rubrik, Antragsteller, Observer oder Verzeichnis"
+        autocomplete="off"
+    >
 
-            <select
-                id="observation-year"
-                name="year"
-                class="form-select w-auto"
-            >
-                {% for year in year_choices %}
-                    <option
-                        value="{{ year }}"
-                        {% if year == selected_year %}selected{% endif %}
-                    >
-                        {{ year }}
-                    </option>
-                {% endfor %}
-            </select>
+    {# Zeitraum und Sortierung: Monatsnavigation, Zurücksetzen und Spaltenköpfe setzen sie. #}
+    <input type="hidden" name="year" value="{{ selected_year if selected_year is not none else '' }}">
+    <input type="hidden" name="month" value="{{ selected_month if selected_month is not none else '' }}">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <input type="hidden" name="rev" value="{{ '1' if reverse_order else '' }}">
+    <input type="hidden" name="df" value="{{ date_from.isoformat() if date_from else '' }}">
+    <input type="hidden" name="dt" value="{{ date_to.isoformat() if date_to else '' }}">
 
-            <label for="observation-month" class="ms-2">Monat:</label>
-
-            <select
-                id="observation-month"
-                name="month"
-                class="form-select w-auto"
-            >
-                {% for number, label in month_choices %}
-                    <option
-                        value="{{ number }}"
-                        {% if number == selected_month %}selected{% endif %}
-                    >
-                        {{ label }}
-                    </option>
-                {% endfor %}
-            </select>
-
-            <button type="submit" class="btn btn-primary">
-                Anzeigen
-            </button>
-        </form>
-
-        <nav
-            aria-label="Monate der Beobachtungsdatenbank"
-            class="d-flex gap-2"
-        >
-            {% if older_month %}
-                <a
-                    class="btn btn-outline-secondary"
-                    href="{{ url_for('main.observation_database',
-                                     year=older_month[0],
-                                     month=older_month[1]) }}"
-                >
-                    Monat zurück
-                </a>
-            {% endif %}
-
-            {% if newer_month %}
-                <a
-                    class="btn btn-outline-secondary"
-                    href="{{ url_for('main.observation_database',
-                                     year=newer_month[0],
-                                     month=newer_month[1]) }}"
-                >
-                    Monat vor
-                </a>
-            {% endif %}
-        </nav>
+    <div id="obs-colfilter-inputs" hidden>
+        {% for key, values in column_filters.items() %}{% for value in values | sort %}
+        <input type="hidden" name="cf_{{ key }}" value="{{ value }}">
+        {% endfor %}{% endfor %}
     </div>
 
-    <form
-        method="get"
-        action="{{ url_for('main.observation_database') }}"
-        class="d-flex flex-wrap align-items-center gap-2"
-    >
-        <label for="observation-search">
-            Objekt / Status oder Rubrik:
-        </label>
+    <noscript><button type="submit" class="btn btn-primary btn-sm">Anzeigen</button></noscript>
+</form>
 
-        <input
-            type="search"
-            id="observation-search"
-            name="q"
-            value="{{ request.args.get('q', '') }}"
-            class="form-control w-auto"
-            placeholder="Suchbegriff?"
-            required
-        >
+<div class="d-flex flex-wrap align-items-center gap-2">
+<div id="obs-summary" class="d-flex flex-wrap align-items-center justify-content-between gap-2 flex-grow-1">
+    <p class="mb-0">
+        <strong>{{ period_label }}</strong>:
+        {{ rows | length }} {{ 'Beobachtung' if rows | length == 1 else 'Beobachtungen' }}
+    </p>
 
-        <button type="submit" class="btn btn-primary">
-            Suchen
-        </button>
-
-        {% if request.args.get('q') %}
-            <a
-                href="{{ url_for('main.observation_database') }}"
-                class="btn btn-outline-secondary"
-            >
-                Suche aufheben
-            </a>
-
-            <span class="text-muted">
-                Suchergebnisse aus allen Jahren und Monaten
-            </span>
+    <nav aria-label="Monate der Sessions und Zurücksetzen" class="d-flex flex-wrap gap-2">
+        {# immer sichtbar; ohne weiteren Monat bzw. weiteres Jahr ausgegraut #}
+        {% if older_year %}
+        <a class="btn btn-sm btn-outline-secondary"
+           href="{{ url_for('main.observation_database', **year_url_args(older_year)) }}">
+            <i class="bi bi-chevron-double-left"></i> Jahr zurück
+        </a>
+        {% else %}
+        <span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">
+            <i class="bi bi-chevron-double-left"></i> Jahr zurück
+        </span>
         {% endif %}
-    </form>
+        {% if older_month %}
+        <a class="btn btn-sm btn-outline-secondary"
+           href="{{ url_for('main.observation_database', **month_url_args(older_month)) }}">
+            <i class="bi bi-chevron-left"></i> Monat zurück
+        </a>
+        {% else %}
+        <span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">
+            <i class="bi bi-chevron-left"></i> Monat zurück
+        </span>
+        {% endif %}
+        {% if newer_month %}
+        <a class="btn btn-sm btn-outline-secondary"
+           href="{{ url_for('main.observation_database', **month_url_args(newer_month)) }}">
+            Monat vor <i class="bi bi-chevron-right"></i>
+        </a>
+        {% else %}
+        <span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">
+            Monat vor <i class="bi bi-chevron-right"></i>
+        </span>
+        {% endif %}
+        {% if newer_year %}
+        <a class="btn btn-sm btn-outline-secondary"
+           href="{{ url_for('main.observation_database', **year_url_args(newer_year)) }}">
+            Jahr vor <i class="bi bi-chevron-double-right"></i>
+        </a>
+        {% else %}
+        <span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">
+            Jahr vor <i class="bi bi-chevron-double-right"></i>
+        </span>
+        {% endif %}
+    </nav>
+</div>
+    {# außerhalb von #obs-summary: wird beim Nachladen nicht ersetzt, ein Klick geht nie verloren #}
+    <button type="button" class="btn btn-sm btn-outline-secondary"
+            title="Suche, Zeitraum und alle Spaltenfilter zurücksetzen" onclick="obsReset()">
+        <i class="bi bi-funnel"></i><i class="bi bi-x"></i> Filter zurücksetzen
+    </button>
+</div>
 
 </div>
 
-{% if feedbacks %}
 
-<div class="table-responsive">
-    <table class="table table-bordered table-striped table-hover align-middle">
+
+
+<div id="observation-results">
+
+{% if rows or column_filters %}
+
+<div class="table-responsive obs-table-scroll" id="obs-table-scroll">
+    <table class="table table-sm table-bordered table-striped table-hover align-middle obs-table">
         <thead>
             <tr>
-                <th scope="col">Aktion</th>
-                <th scope="col">Datum</th>
-                <th scope="col">Objekt / Status</th>
-                <th scope="col">Rubrik</th>
-                <th scope="col">Teleskop</th>
-                <th scope="col">
-                    Einzelbelichtung<br>
-                    [Sekunden]
-                </th>
-                <th scope="col">Bildanzahl</th>
-                <th scope="col">Filter</th>
-                <th scope="col">Bildersteller</th>
-                <th scope="col">Observer</th>
+                {{ col_th('Aktion', 'action', 'action') }}
+                {{ col_th('Datum', 'date', 'date') }}
+                {{ col_th('Objekt', 'target', 'target') }}
+                {{ col_th('Rubrik', 'rubrik', 'rubrik') }}
+                {{ col_th('Bemerkung', 'remark', 'remark') }}
+                {{ col_th('Obs.', 'observatory', 'observatory', 'Observatorium') }}
+                {{ col_th('Teleskop', 'telescope', 'telescope') }}
+                {{ col_th('M.', 'mosaic', 'mosaic', 'Mosaik') }}
+                {{ col_th('Anzahl', 'count', 'count', 'Bildanzahl') }}
+                {{ col_th('Bel.', 'exptime', 'exptime', 'Einzelbelichtung in Sekunden') }}
+                {{ col_th('Filter', 'filter', 'filter') }}
+                {{ col_th('AS', 'imager', 'imager', 'Antragsteller') }}
+                {{ col_th('PU', 'observer', 'observer', 'Operator (PowerUser)') }}
+                {{ col_th('Verz.', 'directory', 'directory', 'Verzeichnis') }}
             </tr>
         </thead>
 
         <tbody>
-            {% for feedback in feedbacks %}
-                {% for position in feedback.positions %}
-                <tr>     
-                    <td>                
-                {% if feedback.user_id == current_user.id %}
-                        <a
-                            href="{{ url_for('orders.edit_observation_feedback', feedback_id=feedback.id) }}"
-                            class="btn btn-sm btn-primary"
-                            title="Rückmeldung korrigieren"
-                            aria-label="Rückmeldung korrigieren"
-                        >
-                            <i class="bi bi-pencil"></i>
-                        </a>
-                        {% endif %}
-                    </td>               
-                    <td>
-                        {{ feedback.request_date.strftime('%d.%m.%Y') }}
-                    </td>
-                    <td>
-                        {{ value_or_dash(position.target) }}
-                    </td>
-                    <td>
-                        {{ value_or_dash(position.target_objecttype) }}
-                    </td>
-                    <td>
-                        {{ telescopes.get(position.telescope_id, '–') }}
-                    </td>
-                    <td>
-                        {{ value_or_dash(position.exposure_time) }}
-                    </td>
-                    <td>
-                        {{ value_or_dash(position.exposure_count) }}
-                    </td>
-                    <td>
-                        {{ filtersets.get(position.filterset_id, '–') }}
-                    </td>
-                    <td>
-                        {{ users.get(feedback.user_id, '–') }}
-                    </td>
-                    <td>
-                        {{ users.get(feedback.request_poweruser_id, '–') }}
-                    </td>
-                </tr>
-
+            {% for feedback, entry in rows %}
+            <tr>
+                <td class="obs-fit">{{ edit_button(feedback) }}{{ row_info(feedback, entry) }}</td>
+                <td class="obs-fit">{{ feedback.request_date.strftime('%d.%m.%Y') }}</td>
+                {% if entry %}
+                <td class="obs-object" title="{{ entry.target or '' }}"><div>{{ value_or_dash(entry.target) }}</div></td>
                 {% else %}
-                <tr>
-                    <td>
-                        {% if feedback.user_id == current_user.id %}
+                <td class="obs-object" title="Keine Aufnahmezeilen vorhanden"><div>Keine Aufnahmezeilen vorhanden</div></td>
+                {% endif %}
+                {# Rubrik einzeilig und schmal; der volle Text steht im Tooltip #}
+                <td class="obs-rubrik"{% if entry and entry.target_objecttype %} title="{{ entry.target_objecttype }}"{% endif %}><div>{{ value_or_dash(entry.target_objecttype) if entry else '–' }}</div></td>
+                {% set remarks = remark_lines(feedback) %}
+                <td class="obs-remark" title="{{ remarks | join('\n') }}">
+                    {% for line in remarks %}<div>{{ line }}</div>{% else %}–{% endfor %}
+                </td>
+                {% set observatory = observatories.get(feedback.request_observatory_id) %}
+                <td class="obs-fit" title="{{ observatory_titles.get(feedback.request_observatory_id, '') }}">{{ value_or_dash(observatory) }}</td>
+                {% if entry %}
+                {% set telescope_name = telescopes.get(entry.telescope_id, '–') %}
+                <td class="obs-fit obs-clip" title="{{ telescope_titles.get(entry.telescope_id, '') }}">{{ telescope_name }}</td>
+                <td class="obs-mosaic">
+                    {% if entry.mosaic %}
+                    <span class="obs-mosaic-on" title="Mosaik{{ ', Panel %s' % entry.mosaic_panel if entry.mosaic_panel is not none else '' }}"><i class="bi bi-grid-3x3-gap"></i>{% if entry.mosaic_panel is not none %}&nbsp;{{ entry.mosaic_panel }}{% endif %}</span>
+                    {% else %}
+                    <span class="obs-mosaic-off" title="Kein Mosaik" aria-label="Kein Mosaik"><i class="bi bi-grid-3x3-gap"></i></span>
+                    {% endif %}
+                </td>
+                {# je Filter-/Belichtungskombination eine Zeile, passend zur Spalte Filter #}
+                <td class="obs-fit obs-num">{% for name, count, exptime in entry.filters %}<div>{{ value_or_dash(count) }}</div>{% else %}–{% endfor %}</td>
+                <td class="obs-fit obs-num">{% for name, count, exptime in entry.filters %}<div>{{ value_or_dash(exptime) }}</div>{% else %}–{% endfor %}</td>
+                <td class="obs-fit">
+                    {% for name, count, exptime in entry.filters %}
+                    <div class="text-nowrap">{{ name }}</div>
+                    {% endfor %}
+                </td>
+                {% else %}
+                <td>–</td>
+                <td></td>
+                <td>–</td>
+                <td>–</td>
+                <td>–</td>
+                {% endif %}
+                <td class="obs-fit">{{ initials(users.get(feedback.user_id)) }}</td>
+                {# PU ohne PowerUser: "?" mit Tooltip "Unbekannt", wie im Spaltenfilter #}
+                <td class="obs-fit">{% if users.get(feedback.request_poweruser_id) %}{{ initials(users.get(feedback.request_poweruser_id)) }}{% else %}<span class="text-muted" title="Unbekannt">?</span>{% endif %}</td>
+                <td class="obs-dir">
+                    {% for path in (entry.lights_paths if entry else []) %}
+                    {# ohne LIGHTS_BROWSE_URL nur der Pfad, ohne Link #}
+                    {% set url = lights_url(path) %}
+                    <div>
+                        {% if url %}
                         <a
-                            href="{{ url_for('orders.edit_observation_feedback', feedback_id=feedback.id) }}"
-                            class="btn btn-sm btn-primary"
-                            title="Rückmeldung korrigieren"
-                            aria-label="Rückmeldung korrigieren"
+                            href="{{ url }}"
+                            target="_blank"
+                            rel="noopener"
+                            title="{{ path }}"
                         >
-                            <i class="bi bi-pencil"></i>
+                            <i class="bi bi-folder2-open"></i>
+                            {{ path }}
                         </a>
+                        {% else %}
+                        <span title="{{ path }}"><i class="bi bi-folder2-open"></i> {{ path }}</span>
                         {% endif %}
-                        </td>
-                    <td>
-                        {{ feedback.request_date.strftime('%d.%m.%Y') }}
-                    </td>
-                    <td>Keine Aufnahmezeilen vorhanden</td>
-                    <td>–</td>
-                    <td>–</td>
-                    <td>–</td>
-                    <td>–</td>
-                    <td>–</td>
-                    <td>
-                        {{ users.get(feedback.user_id, '–') }}
-                    </td>
-                    <td>
-                        {{ users.get(feedback.request_poweruser_id, '–') }}
-                    </td>
-                </tr>
-                {% endfor %}
+                    </div>
+                    {% else %}
+                    –
+                    {% endfor %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="14" class="text-muted">Keine Beobachtungen für diese Spaltenfilter.</td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -236,13 +394,18 @@
 
 <div class="alert alert-info">
     {% if search %}
-        Keine passenden Aufnahmezeilen für „{{ search }}“ gefunden.
+        Keine passenden Beobachtungen für „{{ search }}“ gefunden.
     {% else %}
-        Für {{ selected_month_label }} liegen keine abgeschlossenen
+        Für diese Auswahl liegen keine abgeschlossenen
         Beobachtungsrückmeldungen vor.
     {% endif %}
 </div>
 
 {% endif %}
 
+</div>
+
+
+<div id="obs-rowcard" role="tooltip"></div>
+<script src="{{ url_for('static', filename='observation-database.js') }}"></script>
 {% endblock %}

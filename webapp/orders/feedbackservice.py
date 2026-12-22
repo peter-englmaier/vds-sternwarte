@@ -17,7 +17,37 @@ from webapp.orders.constants import (
     ORDER_STATUS_EXECUTED,
     ORDER_STATUS_PICURES_READY,
     ORDER_STATUS_STATISTICS_OPEN,
+    ORDER_STATUS_DOCUMENTED,
+    USER_ROLE_ADMIN,
 )
+
+def can_edit_feedback(feedback, user, is_admin=None):
+    """Darf ``user`` die abgeschlossene Rückmeldung korrigieren?
+
+    Gilt für die Bearbeiten-Route und den Stift in der Beobachtungsdatenbank.
+
+    Parameters
+    ----------
+    feedback : ObservationRequest
+        Rückmeldung.
+    user : User
+        Angemeldeter Benutzer.
+    is_admin : bool, optional
+        Admin-Status von ``user``, falls schon bekannt. Listen ermitteln ihn einmal
+        statt je Zeile (has_role fragt die Datenbank).
+
+    Returns
+    -------
+    bool
+        True für Rückmeldungen zu einem Antrag (mit source_request_id) im Status
+        dokumentiert, wenn ``user`` Antragsteller oder Admin ist.
+    """
+    if feedback.source_request_id is None or feedback.status != ORDER_STATUS_DOCUMENTED:
+        return False
+    if feedback.user_id == user.id:
+        return True
+    return user.has_role(USER_ROLE_ADMIN) if is_admin is None else is_admin
+
 
 # Geeignete vergangene Anträge werden in die Beobachtungsrückmeldung übernommen.
 # Abarbeitung der Anträge

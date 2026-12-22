@@ -207,7 +207,8 @@
             </nav>
         </header>
 
-        <main role="main" class="container mt-5 pt-5">
+        {# main_container: Seiten mit breiten Tabellen setzen hier container-fluid #}
+        <main role="main" class="{% block main_container %}container{% endblock %} mt-5 pt-5">
             <div class="row">
                 <div class="col-md-12">
                     {% with messages = get_flashed_messages(with_categories=true) %}

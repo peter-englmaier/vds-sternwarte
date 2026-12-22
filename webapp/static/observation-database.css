@@ -1,0 +1,67 @@
+/* Beobachtungsdatenbank (observation_database.html): Tabelle, Spaltenfilter, Hover-Karte. */
+/* Suchfeld; Filter und Sortierung über die Tabellenkopfzeile */
+.obs-toolbar { display: grid; gap: 8px; padding: 10px 12px; margin-bottom: .75rem;
+               border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
+.obs-table .obs-cf-toggle { color: var(--bs-secondary-color); font-size: .8em; line-height: 1; vertical-align: baseline; }
+.obs-table .obs-cf-toggle:hover, .obs-table .obs-cf-toggle.active { color: var(--bs-primary); }
+.obs-cf-menu { width: 280px; font-weight: normal; white-space: normal; }
+/* Menü höchstens bis zum Fensterrand (max-height per JS); die Werteliste schrumpft,
+   damit OK und Abbrechen sichtbar bleiben. */
+.obs-cf-menu.show { display: flex; flex-direction: column; overflow-y: auto; }
+.obs-cf-range { display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: center; gap: 4px 6px; }
+.obs-cf-range input { padding-left: .3rem; padding-right: .3rem; min-width: 0; }
+.obs-cf[data-column="date"] .obs-cf-menu { width: 360px; }
+.obs-cf-list { max-height: 260px; min-height: 4.5em; flex: 0 1 auto; overflow-y: auto; border: 1px solid var(--bs-border-color);
+               border-radius: var(--bs-border-radius-sm); padding: 4px 6px; }
+.obs-cf-item { display: flex; gap: 6px; align-items: flex-start; padding: 1px 0; cursor: pointer; }
+.obs-cf-item .form-check-input { margin-top: .2em; flex-shrink: 0; }
+.obs-table .obs-sort-head { color: inherit; text-decoration: none; }
+.obs-table .obs-sort-head:hover, .obs-table .obs-sort-head.active { color: var(--bs-primary); }
+.obs-table .obs-sort-head i { font-size: .7em; }
+#observation-results.htmx-request { opacity: .5; transition: opacity .2s; }
+/* Suchbereich und Kopfzeile bleiben stehen: die Tabelle scrollt in einem eigenen
+   Bereich bis zum Fensterrand (Höhe per Skript), die Kopfzeile klebt oben. */
+.obs-table-scroll { overflow: auto; overscroll-behavior: contain; }
+/* Rahmen getrennt statt zusammengefasst: sonst gehört die obere Linie der Kopfzeile
+   der Tabelle, scrollt weg und die Zeilen scheinen dort durch. Jede Zelle zeichnet
+   daher ihren rechten und unteren Rand selbst, die erste Spalte/Zeile auch links/oben. */
+.obs-table-scroll .obs-table { margin-bottom: 0; border-collapse: separate; border-spacing: 0; }
+.obs-table-scroll .obs-table > :not(caption) > * > * { border-width: 0 var(--bs-border-width) var(--bs-border-width) 0; }
+.obs-table-scroll .obs-table > :not(caption) > * > *:first-child { border-left-width: var(--bs-border-width); }
+.obs-table-scroll .obs-table thead th { position: sticky; top: 0; z-index: 2; background: var(--bs-body-bg);
+                                         border-top-width: var(--bs-border-width); }
+/* Kompakte Tabelle */
+.obs-table { font-size: .875rem; }
+.obs-table th { white-space: nowrap; }
+.obs-table .obs-nowrap { white-space: nowrap; }
+/* Spaltenbreiten: kurze Werte und Initialen (AS, PU) so schmal wie ihr Inhalt (obs-fit),
+   Texte mit fester Höchstbreite und "…" (obs-clip); den Rest teilen Objekt,
+   Bemerkung und Verzeichnis. Voller Text jeweils im Tooltip. */
+.obs-table .obs-fit { width: 1%; white-space: nowrap; }
+.obs-table .obs-clip { max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-table .obs-num { text-align: right; }
+.obs-table .obs-dir { max-width: 12rem; }
+.obs-table .obs-mosaic { width: 1%; text-align: center; white-space: nowrap; }
+.obs-mosaic-on { color: var(--bs-primary); }
+/* kein Mosaik: Symbol grau und durchgestrichen */
+.obs-mosaic-off { position: relative; display: inline-block; color: var(--bs-secondary-color); opacity: .6; }
+.obs-mosaic-off::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%;
+                         border-top: 1.5px solid currentColor; transform: rotate(-45deg); }
+/* kleine Symbolknöpfe in der Spalte Aktion */
+/* Hover-Karte mit allen Angaben einer Zeile */
+#obs-rowcard { position: fixed; z-index: 1080; display: none; max-width: 28rem; pointer-events: none;
+               padding: .5rem .75rem; font-size: .8rem; border-radius: .375rem;
+               background: var(--bs-body-bg); color: var(--bs-body-color);
+               border: 1px solid var(--bs-border-color); box-shadow: 0 .5rem 1rem rgba(0,0,0,.15); }
+#obs-rowcard dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem .75rem; margin: 0; }
+#obs-rowcard dt { font-weight: 600; white-space: nowrap; }
+#obs-rowcard dd { margin: 0; overflow-wrap: anywhere; }
+.obs-table .obs-icon-btns { gap: 2px; }
+.obs-table .obs-icon-btn { padding: 0 .25rem; font-size: .75rem; line-height: 1.4; }
+.obs-table .obs-object { max-width: 12rem; }
+.obs-table .obs-object div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-table .obs-rubrik { max-width: 8rem; }
+.obs-table .obs-rubrik div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-table .obs-remark { max-width: 14rem; font-size: .8rem; }
+.obs-table .obs-remark div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-table .obs-dir a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
