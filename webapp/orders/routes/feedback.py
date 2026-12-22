@@ -21,7 +21,7 @@ from webapp.orders.constants import (
     USER_ROLE_POWERUSER,
     USER_ROLE_USER,
 )
-from webapp.orders.feedbackform import FeedbackForm
+from webapp.orders.feedbackform import FeedbackForm, FeedbackPositionForm
 from webapp.orders.feedbackservice import POSITION_COLUMNS
 from webapp.orders.lights_storage import LightsStorageError, normalize_path
 from webapp.users.utils import role_required
@@ -36,13 +36,15 @@ EDIT_HEAD = (
     'remark',
 )
 
-# lights_path und mosaic_panel haben (noch) keine Formularfelder auf der Rückmeldeseite
-# Daher müssen wir sie zunächst noch unterdrücken.
-# TODO: Formularfeld um Pfadeingabe und Mosaik erweitern.
+# Nur Spalten mit Formularfeld: neue Tabellenspalten ohne Feld (z. B. ra_deg,
+# dec_deg, coordinate_source) bleiben beim Speichern unverändert, statt einen
+# AttributeError auszulösen. lights_path und mosaic_panel haben inzwischen Felder
+# und werden mitgespeichert.
 EDIT_POSITION = tuple(
     name
     for name in POSITION_COLUMNS
-    if name not in ('observation_request_id', 'row_no', 'lights_path', 'mosaic_panel')
+    if name not in ('observation_request_id', 'row_no')
+    and hasattr(FeedbackPositionForm, name)
 )
 
 
