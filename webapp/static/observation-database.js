@@ -175,14 +175,17 @@ function obsSortBy(link) {
 })();
 
 /* Hover-Karte: beim Überfahren einer Zeile alle Angaben zusammengefasst anzeigen.
-   Die Einzel-Tooltips der Zellen entfallen dafür. */
+   Die Einzel-Tooltips der Zellen entfallen dafür. Steht die Maus auf einem
+   Aktionsknopf, steht dessen Aktion als Überschrift in der Karte, statt als
+   zweiter Tooltip daneben. */
 (function () {
     if (window.obsRowCardInit) return;
     window.obsRowCardInit = true;
     const card = document.getElementById('obs-rowcard');
-    let row = null, timer = null, mx = 0, my = 0;
+    let row = null, action = null, timer = null, mx = 0, my = 0;
 
     function place() {
+        /* Karte neben den Mauszeiger setzen, ohne über den Fensterrand zu ragen. */
         const pad = 14, w = card.offsetWidth, h = card.offsetHeight;
         let x = mx + pad, y = my + pad;
         if (x + w > innerWidth - 4) x = Math.max(4, mx - w - pad);
@@ -191,29 +194,49 @@ function obsSortBy(link) {
         card.style.top = y + 'px';
     }
     function hide() {
+        /* Karte ausblenden und eine verzögerte Anzeige abbrechen. */
         clearTimeout(timer);
         row = null;
+        action = null;
         card.style.display = 'none';
     }
     function stripTitles(tr) {
-        tr.querySelectorAll('[title]').forEach(el => {
-            if (el.closest('.obs-icon-btns')) return;   // Knöpfe behalten ihren Hinweis
-            el.removeAttribute('title');
-        });
+        /* Browser-Tooltips der Zeile entfernen; die Knöpfe behalten aria-label. */
+        tr.querySelectorAll('[title]').forEach(el => el.removeAttribute('title'));
+    }
+    function render(tr) {
+        /* Karteninhalt aus dem Template der Zeile aufbauen, mit der Aktion des
+           Knopfs unter der Maus als Überschrift. */
+        const parts = [];
+        if (action) {
+            const head = document.createElement('div');
+            head.className = 'fw-semibold border-bottom pb-1 mb-1';
+            head.textContent = action.getAttribute('aria-label');
+            parts.push(head);
+        }
+        parts.push(tr.querySelector('template.obs-row-info').content.cloneNode(true));
+        card.replaceChildren(...parts);
+        card.style.display = 'block';
+        place();
     }
     document.addEventListener('mouseover', (event) => {
         const tr = event.target.closest('.obs-table tbody tr');
-        if (tr === row) return;
+        const btn = event.target.closest('.obs-icon-btn[aria-label]');
+        if (tr === row) {
+            // Innerhalb der Zeile: nur die Überschrift wechselt.
+            if (btn !== action) {
+                action = btn;
+                if (card.style.display === 'block') render(tr);
+            }
+            return;
+        }
         hide();
-        const info = tr && tr.querySelector('template.obs-row-info');
-        if (!info) return;
+        if (!tr || !tr.querySelector('template.obs-row-info')) return;
         row = tr;
+        action = btn;
         stripTitles(tr);
         timer = setTimeout(() => {
-            if (row !== tr) return;
-            card.replaceChildren(info.content.cloneNode(true));
-            card.style.display = 'block';
-            place();
+            if (row === tr) render(tr);
         }, 250);
     });
     document.addEventListener('mousemove', (event) => {
