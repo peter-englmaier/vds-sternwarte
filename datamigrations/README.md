@@ -14,6 +14,48 @@ observatory_reservations need to be created with the following script:
 python -m datamigrations add_observatory_reservations
 ```
 
+## Koordinaten in Grad (ra_deg, dec_deg)
+
+Anträge speichern Koordinaten inzwischen als `ra_deg`/`dec_deg` (Grad) mit ihrer
+Herkunft `coordinate_source` (`openngc` oder `user`). Ältere Aufnahmezeilen
+(Anträge und Rückmeldungen) haben nur die alten Spalten `target_coordinates`
+und `ra_h` … `dec_s`. Das Skript
+[`coordinates_to_deg.py`](coordinates_to_deg.py) übernimmt sie:
+
+```
+python -m datamigrations coordinates_to_deg                                 # Probelauf
+python -m datamigrations coordinates_to_deg --write                         # übernehmen
+python -m datamigrations coordinates_to_deg --fill-from-catalogue           # Probelauf mit Katalog
+python -m datamigrations coordinates_to_deg --fill-from-catalogue --write   # übernehmen mit Katalog
+```
+
+- Bearbeitet werden nur Zeilen ohne `ra_deg` oder `dec_deg`; ein zweiter Lauf
+  ändert nichts mehr. Die alten Spalten bleiben unverändert.
+- Quelle ist `target_coordinates`, sonst `ra_h` … `dec_s`. Weichen beide
+  voneinander ab, gilt `target_coordinates`, und die Statistik nennt die Zeile.
+- Die Herkunft bestimmt dieselbe Regel wie beim Speichern eines Antrags: Stimmen
+  die Koordinaten in der angezeigten Genauigkeit mit dem Katalogeintrag des
+  Objekts überein, werden die Katalogwerte mit `openngc` gespeichert, sonst die
+  eigenen mit `user`. Der Objektkatalog sollte deshalb vorher importiert sein.
+- Zeilen ohne alte Koordinaten bleiben leer. Mit `--fill-from-catalogue`
+  bekommen sie die Katalogkoordinaten ihres Objekts, wie beim Speichern eines
+  Antrags.
+- Ohne `--write` ist jeder Aufruf ein Probelauf. Alles läuft in einer
+  Transaktion; bei einem Fehler wird nichts geändert.
+
+In Produktion vorher die Tabelle sichern, dann Probelauf und Lauf im Container:
+
+```
+pg_dump -h <host> -U <user> -d <datenbank> -Fc -t observation_request_position \
+    -f positionen-vorher-$(date +%Y%m%d).dump
+docker exec -it <container> python -m datamigrations coordinates_to_deg
+docker exec -it <container> python -m datamigrations coordinates_to_deg --write
+```
+
+Zurück geht es, indem man die drei Spalten wieder leert. Das trifft aber auch
+Zeilen, die nach der Migration über das Formular gespeichert wurden; sicherer ist
+die Sicherung.
+
 ## Objektkatalog (Objektlisten)
 
 Füllt die Tabellen `catalogue` und `catalogue_meta` aus den Objektlisten in

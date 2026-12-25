@@ -36,7 +36,7 @@
             <td>{{order_pos.filterset.name}}</td>
             <!-- <td>{{order_pos.target_objecttype}}</td> Nr183 unnötige Spaten -->
             <td>{{order_pos.target}}</td>
-            <td>{{order_pos.target_coordinates if order_pos.target_coordinates else '-' }}</td>
+            <td>{{ order_pos.coordinates_text or '-' }}</td>
             <!-- <td> {{ '✓' if order_pos.target_coordinates_lock == '1' else '✗' }} </td> Nr183 unnötige Spaten -->
             <td>{{order_pos.exposure_count}}</td>
             <td>{{order_pos.exposure_time}}</td>

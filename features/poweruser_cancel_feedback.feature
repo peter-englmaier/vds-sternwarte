@@ -28,6 +28,8 @@ Feature: Ausfall einer Beobachtung durch den PowerUser melden
     Then the orders list offers to report the last Antrag as failed
     When I report the last Antrag as failed because of "weather"
     Then the feedback of the last Antrag is documented as "Beobachtung ausgefallen: Schlechtes Wetter."
+    # Regression: ra_deg/dec_deg blieben stehen, die Zeile „Ausgefallen“ zeigte alte Koordinaten
+    And the first row of the feedback has no coordinates
 
   @db
   Scenario: Der Antragsteller ohne PowerUser-Rolle kann keinen Ausfall melden

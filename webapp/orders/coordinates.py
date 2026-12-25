@@ -95,6 +95,45 @@ def sexagesimal_to_deg(value, hours):
     return sign * degrees * (15 if hours else 1)
 
 
+def parts_to_deg(ra_h, ra_m, ra_s, dec_sign, dec_d, dec_m, dec_s):
+    """Convert coordinates split as in the columns ``ra_h`` … ``dec_s`` to degrees.
+
+    Missing seconds count as 0, a missing sign as ``+``.
+
+    Parameters
+    ----------
+    ra_h, ra_m : int or None
+        Hours and minutes of the right ascension.
+    ra_s : float or None
+        Seconds of the right ascension.
+    dec_sign : str or None
+        ``'+'`` or ``'-'``.
+    dec_d, dec_m : int or None
+        Degrees and arc minutes of the declination.
+    dec_s : float or None
+        Arc seconds of the declination.
+
+    Returns
+    -------
+    tuple of (float, float) or None
+        ``(ra_deg, dec_deg)``; None if hours, minutes, degrees or arc minutes
+        are missing or a value is out of range.
+    """
+    if None in (ra_h, ra_m, dec_d, dec_m):
+        return None
+    ra_s = ra_s or 0
+    dec_s = dec_s or 0
+    if not (0 <= ra_h <= 23 and 0 <= ra_m <= 59 and 0 <= ra_s < 60
+            and 0 <= dec_d <= 90 and 0 <= dec_m <= 59 and 0 <= dec_s < 60):
+        return None
+    sign = -1 if dec_sign == '-' else 1
+    ra_deg = (ra_h + ra_m / 60 + ra_s / 3600) * 15
+    dec_deg = sign * (dec_d + dec_m / 60 + dec_s / 3600)
+    if abs(dec_deg) > 90:
+        return None
+    return ra_deg, dec_deg
+
+
 def _centiseconds(value):
     """Split a non-negative value into whole units, minutes and seconds.
 
