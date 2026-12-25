@@ -2,7 +2,8 @@
 
 Routes::
 
-    POST  /actionhandler  actionhandler()  -> edit_order_pos.html or redirect
+    POST  /actionhandler             actionhandler()  -> edit_order_pos.html or redirect
+    GET   /orders/<int:order_id>/copy  copy_order()     -> edit_order_pos.html (new order, not saved)
 """
 import logging
 
@@ -30,6 +31,8 @@ from webapp.orders.orderservices import (
     error_reference,
     save_failed_message,
     reservation_error_message,
+    can_copy_order,
+    copy_order_form_data,
 )
 from webapp.users.utils import role_required
 
@@ -169,3 +172,55 @@ def actionhandler():
         return redirect(url_for("orders.edit_order_pos", order_id=order_head.id))
 
     return redirect(url_for("orders.show_orders"))
+
+
+# --------------------------------------------------------------------
+# Antrag als Vorlage für einen neuen Antrag
+# --------------------------------------------------------------------
+@orders.route("/orders/<int:order_id>/copy", methods=["GET"])
+@login_required
+@role_required(USER_ROLE_USER)
+def copy_order(order_id):
+    """Show the page for a new order, filled with a copy of an order.
+
+    Nothing is saved yet: as for a new order, the form is posted to
+    :func:`actionhandler` and stored only with ``save_order`` or
+    ``submit_new_order``, which also reserve the date. The copy starts without
+    a date. Orders of other users can be copied once they are no longer a
+    draft, with the current user as participant (see
+    :func:`~webapp.orders.orderservices.can_copy_order` and
+    :func:`~webapp.orders.orderservices.copy_order_form_data`).
+
+    Parameters
+    ----------
+    order_id : int
+        Id of the order to copy.
+
+    Returns
+    -------
+    str
+        Rendered ``edit_order_pos.html`` for a new order.
+
+    Raises
+    ------
+    werkzeug.exceptions.NotFound
+        If the order does not exist.
+    werkzeug.exceptions.Forbidden
+        If the order is a draft of another user.
+    """
+    order = ObservationRequest.query.get_or_404(order_id)
+    if not can_copy_order(order, current_user):
+        abort(403)
+
+    data, block_numbers = copy_order_form_data(order, current_user)
+    form = ObservationRequestPositionsForm()
+    form.process(data=data)
+    set_position_choices(form, order.request_observatory_id)
+    return render_template(
+        "edit_order_pos.html",
+        expert_mode=get_user_preference_service(current_user.id, "expert_mode", "False"),
+        form=form,
+        order_id=None,
+        blocks=group_blocks(block_numbers),
+        filterset_quantities=filterset_quantities(),
+    )
