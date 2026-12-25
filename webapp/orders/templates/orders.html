@@ -167,16 +167,10 @@
                     </form>
                 {% endif %}
 
-                <form method="post"
-                    action="{{ url_for('orders.copy_order', order_id=order.id) }}"
-                style="display:inline;">
-                  <input type="hidden"
-                    name="csrf_token"
-                    value="{{ csrf_token() }}">
-                  <button type="submit"  class="btn btn-sm btn-secondary" title="Kopieren">
+                <a href="{{ url_for('orders.copy_order', order_id=order.id) }}"
+                   class="btn btn-sm btn-secondary" title="Kopieren">
                     <i class="bi bi-files"></i>
-                  </button>
-                </form>
+                </a>
 
             </td>
             <td>{{ order.status_label }}</td>

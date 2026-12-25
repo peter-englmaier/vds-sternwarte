@@ -17,7 +17,7 @@ from webapp.model.db import ObservationRequest, ObservationRequestPosition, Obse
 from webapp.orders import orders  # blueprint object
 from webapp.orders.constants import ORDER_STATUS_LABELS, USER_ROLE_USER
 from webapp.users.utils import role_required
-from webapp.orders.orderservices import can_edit_order, order_header, position_blocks
+from webapp.orders.orderservices import can_copy_order, can_edit_order, order_header, position_blocks
 
 
 # --------------------------------------------------------------------
@@ -34,7 +34,9 @@ def show_order_positions(order_id):
     The positions are shown one table row per block (see
     :func:`~webapp.orders.orderservices.position_blocks`). The page offers an
     edit button if the current user may edit the order
-    (see :func:`~webapp.orders.orderservices.can_edit_order`).
+    (see :func:`~webapp.orders.orderservices.can_edit_order`) and a button to
+    start a new order from a copy if the user may copy it
+    (see :func:`~webapp.orders.orderservices.can_copy_order`).
 
     :return: rendered ``order_positions.html``, or the 404 page if the order
         does not exist.
@@ -46,6 +48,7 @@ def show_order_positions(order_id):
     positions = ObservationRequestPosition.query.filter_by(observation_request_id=order_id).all()
     return render_template("order_positions.html", order=user_order, header=header,
                            can_edit=can_edit_order(user_order, current_user),
+                           can_copy=can_copy_order(user_order, current_user),
                            position_blocks=position_blocks(positions))
 
 # --------------------------------------------------------------------

@@ -63,6 +63,12 @@
   {% if can_edit %}
   <a class="btn btn-primary" href="{{ url_for('orders.edit_order_pos', order_id=order.id) }}">Bearbeiten</a>
   {% endif %}
+  {# Antrag als Vorlage für einen neuen (noch nicht gespeicherten) Antrag;
+     fremde erst nach dem Einreichen (can_copy_order) #}
+  {% if can_copy %}
+  <a class="btn btn-secondary" href="{{ url_for('orders.copy_order', order_id=order.id) }}"
+     title="Neuen Antrag mit allen Aufnahmezeilen dieses Antrags beginnen">Als neuen Antrag kopieren</a>
+  {% endif %}
   <button type="button" class="btn btn-secondary" onclick="history.back();">Zurück</button>
 </div>
 
