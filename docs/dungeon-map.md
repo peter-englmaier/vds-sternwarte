@@ -29,7 +29,7 @@
 | /logout | GET | [users/routes.py](../webapp/users/routes.py) | users.logout | – |
 | /observationlist_complete | GET | [main/routes/observation_database.py](../webapp/main/routes/observation_database.py) | main.observation_database | [main/templates/observation_database.html](../webapp/main/templates/observation_database.html) |
 | /orders | GET | [orders/routes/order_list.py](../webapp/orders/routes/order_list.py) | orders.show_orders | [orders/templates/orders.html](../webapp/orders/templates/orders.html) |
-| /orders/&lt;int:order_id&gt;/copy_order | POST | [orders/routes/order_list.py](../webapp/orders/routes/order_list.py) | orders.copy_order | – |
+| /orders/&lt;int:order_id&gt;/copy | GET | [orders/routes/create_order.py](../webapp/orders/routes/create_order.py) | orders.copy_order | [orders/templates/edit_order_pos.html](../webapp/orders/templates/edit_order_pos.html) |
 | /orders/&lt;int:order_id&gt;/delete_order | POST | [orders/routes/order_list.py](../webapp/orders/routes/order_list.py) | orders.delete_order | – |
 | /orders/&lt;int:order_id&gt;/edit | GET,POST | [orders/routes/edit_order_pos.py](../webapp/orders/routes/edit_order_pos.py) | orders.edit_order_pos | [orders/templates/edit_order_pos.html](../webapp/orders/templates/edit_order_pos.html) |
 | /orders/&lt;int:order_id&gt;/positions | GET | [orders/routes/order_positions.py](../webapp/orders/routes/order_positions.py) | orders.show_order_positions | [orders/templates/order_positions.html](../webapp/orders/templates/order_positions.html) |
