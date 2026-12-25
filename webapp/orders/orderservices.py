@@ -41,61 +41,72 @@ def init_new_orderpos_service():
 # --------------------------------------------------------------------------
 # Kopieren eines Antrags
 # --------------------------------------------------------------------------
-def copy_order_service(order_id):
-    orig_order = ObservationRequest.query.get_or_404(order_id)
-    try:
-        new_order = ObservationRequest()
-        for column in ObservationRequest.__table__.columns:
-            setattr(
-                new_order,
-                column.name,
-                getattr(orig_order, column.name),
-            )
+def can_copy_order(order, user):
+    """Tell whether a user may copy an order into a new order of their own.
 
-        new_order.id = None
-        new_order.user_id = current_user.id
-        new_order.name = orig_order.name
-        new_order.status = ORDER_STATUS_CREATED
-        new_order.date_created = datetime.now()
+    Own orders can always be copied. Orders of other users only once they are
+    no longer a draft: a draft is still being worked on and is not meant to be
+    seen by others.
 
-        # Eine normale Antragskopie ist keine Rückmeldungskopie.
-        new_order.source_request_id = None
-        new_order.copied_at = None
-        new_order.completed_at = None
-        new_order.completed_by_id = None
-        new_order.matches_request = None
-        new_order.deviations = None        
+    Parameters
+    ----------
+    order : ObservationRequest
+        Order to copy.
+    user : User
+        The user, usually ``current_user``.
 
-        db.session.add(new_order)
-        db.session.flush()
+    Returns
+    -------
+    bool
+        True if the user may copy the order.
+    """
+    return order.user_id == user.id or order.status != ORDER_STATUS_CREATED
 
-        orig_positions = (
-            ObservationRequestPosition.query
-            .filter_by(observation_request_id=order_id)
-            .order_by(ObservationRequestPosition.row_no)
-            .all()
+
+def copy_order_form_data(order, user):
+    """Return the data that fill the new-order form with a copy of an order.
+
+    Nothing is saved: like a new order, the copy is stored only when the user
+    saves the form, and only then gets its date and reservation. The copy
+    therefore starts without a date. Poweruser and remark are always copied;
+    for an order of another user, the participants become the user.
+    ``lights_path`` belongs to the feedback and is not part of the order form.
+
+    Parameters
+    ----------
+    order : ObservationRequest
+        Order to copy; whether the user may copy it is checked by the caller
+        (see ``can_copy_order``).
+    user : User
+        The user who copies, usually ``current_user``.
+
+    Returns
+    -------
+    tuple of (dict, list of int)
+        Data for ``form.process(data=...)`` (keys ``head`` and ``positions``)
+        and the block number of each position, for ``group_blocks``.
+    """
+    head = {
+        "requester_name": order.name if order.user_id == user.id else user.display_name(),
+        "observatory_name": str(order.request_observatory_id),
+        "poweruser_name": str(order.request_poweruser_id) if order.request_poweruser_id else "",
+        "request_type": order.request_type,
+        "remark": order.remark,
+    }
+    positions = (
+        ObservationRequestPosition.query.filter_by(observation_request_id=order.id)
+        .order_by(
+            ObservationRequestPosition.block_no,
+            ObservationRequestPosition.row_in_block,
+            ObservationRequestPosition.row_no,
+            ObservationRequestPosition.id,
         )
-
-        for pos in orig_positions:
-            position_new = ObservationRequestPosition()
-            for column in ObservationRequestPosition.__table__.columns:
-                setattr(
-                    position_new,
-                    column.name,
-                    getattr(pos, column.name),
-                )
-
-            position_new.id = None
-            position_new.observation_request_id = new_order.id
-            db.session.add(position_new)
-
-        db.session.commit()
-    except Exception as e:
-        db.session.rollback()
-        reference = error_reference()
-        log.exception('[%s] Antrag %s konnte nicht kopiert werden', reference, order_id)
-        return 1, error_message('Der Antrag konnte nicht kopiert werden', reference)
-    return 0, "Antrag \nerfolgreich\n kopiert."
+        .all()
+    )
+    if not positions:
+        positions = default_positions(order.request_observatory_id)
+    block_numbers = [getattr(pos, "block_no", 1) or 1 for pos in positions]
+    return {"head": head, "positions": position_data(positions)}, block_numbers
 
 
 # --------------------------------------------------------------------------

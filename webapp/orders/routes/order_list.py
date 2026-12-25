@@ -3,7 +3,6 @@
 Routes::
 
     GET   /orders                              show_orders()   -> orders.html
-    POST  /orders/<int:order_id>/copy_order    copy_order()    -> redirect to /orders
     POST  /orders/<int:order_id>/delete_order  delete_order()  -> redirect to /orders
 """
 from datetime import date, timedelta
@@ -14,7 +13,7 @@ from flask_login import current_user, login_required
 from webapp.model.db import User, ObservationRequest, ObservatoryReservation
 from webapp.orders import orders  # blueprint object
 from webapp.orders.constants import ORDER_STATUS_CREATED, ORDER_STATUS_REJECTED, USER_ROLE_POWERUSER, USER_ROLE_USER
-from webapp.orders.orderservices import copy_order_service, delete_order_service
+from webapp.orders.orderservices import delete_order_service
 from webapp.users.utils import role_required
 from webapp.orders.feedbackservice import copy_due_feedback
 from webapp.orders.constants import ORDER_STATUS_STATISTICS_OPEN
@@ -69,29 +68,6 @@ def show_orders():
         pending_feedback_orders=pending_feedback_orders,
         poweruser_feedback_orders=get_poweruser_feedback_orders() if is_poweruser else [],
     )
-
-
-# --------------------------------------------------------------------
-# Beobachtungsantrag kopieren
-# --------------------------------------------------------------------
-@orders.route("/orders/<int:order_id>/copy_order", methods=["POST"])
-@login_required
-@role_required(USER_ROLE_USER)
-def copy_order(order_id):
-    """Copy an order of the current user.
-
-    :param order_id: id of the order to copy.
-    :return: redirect to the order overview; the result is shown as flash message.
-    :raises NotFound: if the order does not exist.
-    :raises Forbidden: if the order belongs to another user.
-    """
-    order = ObservationRequest.query.get_or_404(order_id)
-    if order.user_id != current_user.id:
-        abort(403)
-
-    rc, message = copy_order_service(order_id)
-    flash(message, "success" if rc == 0 else "danger")
-    return redirect("/orders")
 
 
 # --------------------------------------------------------------------

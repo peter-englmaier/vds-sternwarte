@@ -42,15 +42,11 @@
                     </form>
                 {% endif %}
 
-                <!-- #92 -->
-                <!-- Wenn Antrag mit Kopierfunktion kopiert wird, Datumsauswahl nicht möglich -->
-                <!-- bis Datumsauswahl möglich, Kopierfunktion in V1 ausblenden -->
-                <!-- Beginn Ausblenden <form method="post" action="{{ url_for('orders.copy_order', order_id=order.id) }}" style="display:inline;">
-                  <button type="submit"  class="btn btn-sm btn-success" title="Copy">
+                {# #92: die Kopie beginnt jetzt ohne Datum als neuer Antrag, Datumsauswahl möglich #}
+                <a href="{{ url_for('orders.copy_order', order_id=order.id) }}"
+                   class="btn btn-sm btn-secondary" title="Kopieren">
                     <i class="bi bi-files"></i>
-                  </button>
-                </form> Ende Ausblenden -->
-                <!-- bis hierhin ausblenden -->
+                </a>
 
             </td>
             <td>{{ order.status_label }}</td>
