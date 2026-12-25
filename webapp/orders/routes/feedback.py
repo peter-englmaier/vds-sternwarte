@@ -22,9 +22,19 @@ from webapp.orders.constants import (
     USER_ROLE_POWERUSER,
     USER_ROLE_USER,
 )
+from webapp.orders.coordinates import (
+    COORDINATE_PARTS,
+    coordinate_parts,
+    format_coordinates,
+    parse_coordinates,
+    parts_to_deg,
+    resolve_coordinates,
+    strip_marker,
+)
 from webapp.orders.feedbackform import FeedbackForm, FeedbackPositionForm
 from webapp.orders.feedbackservice import POSITION_COLUMNS
 from webapp.orders.lights_storage import LightsStorageError, normalize_path
+from webapp.orders.orderservices import catalogue_query
 from webapp.users.utils import role_required
 
 # Anzeige, Prüfung und Abschluss einer Beobachtungsrückmeldung.
@@ -75,6 +85,13 @@ def feedback_values(feedback):
                     value = ''
 
             row_values[name] = value
+
+        # Koordinaten wie im Antragsformular zuerst aus ra_deg/dec_deg; die alten
+        # Spalten nur für Zeilen, die vor diesen Spalten gespeichert wurden
+        if position.ra_deg is not None and position.dec_deg is not None:
+            row_values['target_coordinates'] = format_coordinates(
+                position.ra_deg, position.dec_deg)
+            row_values.update(coordinate_parts(position.ra_deg, position.dec_deg))
 
         values['positions'].append(row_values)
 
@@ -191,11 +208,64 @@ def validate_feedback_changes(form, telescopes, filters):
             valid = False
 
     return valid
+def store_coordinates(position, catalogue_entries):
+    """Set ``ra_deg``, ``dec_deg`` and ``coordinate_source`` of a feedback row.
+
+    Same rule as for an order (``coordinates.resolve_coordinates``): the posted
+    ``target_coordinates`` count, catalogue coordinates give ``openngc``, other
+    coordinates ``user``. The old columns ``target_coordinates`` and
+    ``ra_h`` … ``dec_s`` are rewritten from the same values, so that all columns
+    agree; without coordinates all of them are emptied.
+
+    Parameters
+    ----------
+    position : ObservationRequestPosition
+        Row whose posted values have already been set.
+    catalogue_entries : dict
+        Cache object name -> catalogue entry (or None), shared by all rows.
+    """
+    text = position.target_coordinates
+    if parse_coordinates(text) is None:
+        # Zeilen von vor ra_deg/dec_deg haben teils nur ra_h … dec_s
+        parts = parts_to_deg(*(getattr(position, name) for name in COORDINATE_PARTS))
+        if parts is not None:
+            text = format_coordinates(*parts)
+
+    target = strip_marker(position.target) or ''
+    if target not in catalogue_entries:
+        catalogue_entries[target] = catalogue_query(target)
+    ra_deg, dec_deg, source = resolve_coordinates(text, catalogue_entries[target])
+
+    position.ra_deg = ra_deg
+    position.dec_deg = dec_deg
+    position.coordinate_source = source
+    position.target_coordinates = format_coordinates(ra_deg, dec_deg) or None
+    for name, value in coordinate_parts(ra_deg, dec_deg).items():
+        setattr(position, name, value)
+
+
+def clear_coordinates(position):
+    """Empty all coordinate columns of a row, old and new ones.
+
+    Parameters
+    ----------
+    position : ObservationRequestPosition
+        Row to clear, e.g. the cancellation row.
+    """
+    position.target_coordinates = None
+    position.ra_deg = None
+    position.dec_deg = None
+    position.coordinate_source = None
+    for name in COORDINATE_PARTS:
+        setattr(position, name, None)
+
+
 # Speichern und Statusanpassung
 def save_feedback(feedback, form):
     changed = form.matches_request.data == 'no'
 
     if changed: 
+        catalogue_entries = {}  # Objektname -> Katalogeintrag, für alle Zeilen
 
         for index, row in enumerate(form.positions):
             if index < len(feedback.positions):
@@ -223,6 +293,10 @@ def save_feedback(feedback, form):
                     value = None  # Panel nur bei Mosaik
 
                 setattr(position, name, value)
+
+            # ra_deg/dec_deg haben kein Formularfeld; aus den geposteten Koordinaten
+            # neu bestimmen, sonst zeigt die Leseansicht weiter die alten
+            store_coordinates(position, catalogue_entries)
 
         if len(form.positions) < len(feedback.positions):
             del feedback.positions[len(form.positions):]
@@ -514,7 +588,9 @@ def cancel_observation_feedback(feedback_id):
 
     position.target = 'Ausgefallen'
     position.target_objecttype = None
-    position.target_coordinates = None
+    # auch ra_deg, dec_deg und coordinate_source, sonst zeigt die Zeile
+    # „Ausgefallen“ in der Leseansicht die alten Koordinaten
+    clear_coordinates(position)
     position.target_coordinates_lock = None
     position.filterset_id = None
 
@@ -526,14 +602,6 @@ def cancel_observation_feedback(feedback_id):
     position.exposure_focus = None
     position.exposure_starttime = None
     position.mosaic = False
-
-    position.ra_h = None
-    position.ra_m = None
-    position.ra_s = None
-    position.dec_sign = None
-    position.dec_d = None
-    position.dec_m = None
-    position.dec_s = None
 
     position.row_no = 1
     position.block_no = 1

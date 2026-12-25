@@ -7,6 +7,7 @@ from behave import when, then
 from webapp import db
 from webapp.model.db import ObservationRequest
 from webapp.orders.constants import ORDER_STATUS_DOCUMENTED
+from webapp.orders.coordinates import COORDINATE_PARTS, coordinate_parts, format_coordinates
 
 
 def _feedback(context):
@@ -22,7 +23,8 @@ def complete_feedback(context):
     """Rückmeldung unverändert übernehmen, Felder der ersten Zeile aus der Tabelle setzen und abschließen.
 
     Die Zeilenfelder werden so gesendet, wie edit-pos.js sie beim Absenden zusammenstellt
-    (positions-<n>-<feld>, mit block_no und row_in_block).
+    (positions-<n>-<feld>, mit block_no und row_in_block, Koordinaten als
+    target_coordinates und in den versteckten Feldern ra_h … dec_s).
     """
     feedback = _feedback(context)
     data = {'action': 'complete', 'confirm': 'y'}
@@ -38,6 +40,10 @@ def complete_feedback(context):
         })
         if position.filterset_id:
             data[prefix + 'filterset_id'] = position.filterset_id
+        if position.ra_deg is not None and position.dec_deg is not None:
+            data[prefix + 'target_coordinates'] = format_coordinates(position.ra_deg, position.dec_deg)
+            for name, value in coordinate_parts(position.ra_deg, position.dec_deg).items():
+                data[prefix + name] = value
     for name, value in context.table[0].as_dict().items():
         data[f'positions-0-{name}'] = value
 
@@ -60,3 +66,24 @@ def first_row_has(context, name, value):
     position = _feedback(context).positions[0]
     actual = getattr(position, name)
     assert str(actual) == value, f'{name} ist {actual!r}, erwartet {value!r}'
+
+
+@then(u'the first row of the feedback has the coordinates "{coordinates}" from "{source}"')
+def first_row_has_coordinates(context, coordinates, source):
+    """ra_deg/dec_deg (formatiert), Herkunft und alte Spalten der ersten Zeile stimmen überein."""
+    position = _feedback(context).positions[0]
+    assert position.ra_deg is not None and position.dec_deg is not None, 'ra_deg/dec_deg fehlen'
+    actual = format_coordinates(position.ra_deg, position.dec_deg)
+    assert actual == coordinates, f'ra_deg/dec_deg ergeben {actual!r}, erwartet {coordinates!r}'
+    assert position.coordinate_source == source, position.coordinate_source
+    assert position.target_coordinates == coordinates, position.target_coordinates
+    assert position.ra_h == coordinate_parts(position.ra_deg, position.dec_deg)['ra_h'], position.ra_h
+
+
+@then(u'the first row of the feedback has no coordinates')
+def first_row_has_no_coordinates(context):
+    """Alle Koordinatenspalten der ersten Zeile sind leer, alte wie neue."""
+    position = _feedback(context).positions[0]
+    names = ('target_coordinates', 'ra_deg', 'dec_deg', 'coordinate_source') + COORDINATE_PARTS
+    filled = {name: getattr(position, name) for name in names if getattr(position, name) is not None}
+    assert not filled, f'Koordinaten noch gesetzt: {filled}'
