@@ -26,6 +26,11 @@ def upgrade():
         batch_op.add_column(sa.Column('camera_short_name', sa.String(length=8), nullable=True))
 
     # ### end Alembic commands ###
+    print("Please import the object catalogue first (see datamigrations/README.md), then run:")
+    print("  python -m datamigrations coordinates_to_deg --write")
+    print("Positions without old coordinates stay empty. To fill them from the catalogue instead:")
+    print("  python -m datamigrations coordinates_to_deg --fill-from-catalogue --write")
+    print("Without --write it is only a dry run.")
 
 
 def downgrade():

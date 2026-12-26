@@ -20,7 +20,9 @@ Anträge speichern Koordinaten inzwischen als `ra_deg`/`dec_deg` (Grad) mit ihre
 Herkunft `coordinate_source` (`openngc` oder `user`). Ältere Aufnahmezeilen
 (Anträge und Rückmeldungen) haben nur die alten Spalten `target_coordinates`
 und `ra_h` … `dec_s`. Das Skript
-[`coordinates_to_deg.py`](coordinates_to_deg.py) übernimmt sie:
+[`coordinates_to_deg.py`](coordinates_to_deg.py) übernimmt sie. Es ist einmalig nach
+dem Upgrade auf Revision `384054490f1a` oder höher auszuführen; der
+[Objektkatalog](#objektkatalog-objektlisten) muss vorher importiert sein:
 
 ```
 python -m datamigrations coordinates_to_deg                                 # Probelauf
@@ -37,9 +39,14 @@ python -m datamigrations coordinates_to_deg --fill-from-catalogue --write   # ü
   die Koordinaten in der angezeigten Genauigkeit mit dem Katalogeintrag des
   Objekts überein, werden die Katalogwerte mit `openngc` gespeichert, sonst die
   eigenen mit `user`. Der Objektkatalog sollte deshalb vorher importiert sein.
-- Zeilen ohne alte Koordinaten bleiben leer. Mit `--fill-from-catalogue`
-  bekommen sie die Katalogkoordinaten ihres Objekts, wie beim Speichern eines
-  Antrags.
+- Vorhandene alte Koordinaten werden immer übernommen. Für Zeilen ohne lesbare alte
+  Koordinaten gibt es zwei Möglichkeiten:
+  - **Ohne `--fill-from-catalogue` (empfohlen):** Sie bleiben leer. Ob damals die
+    Katalogposition gemeint war oder beobachtet wurde, ist nicht bekannt.
+  - **Mit `--fill-from-catalogue`:** Sie bekommen die Katalogkoordinaten ihres
+    Objekts mit Herkunft `openngc`, wie beim Speichern eines Antrags. Sie sind danach
+    nicht mehr von echten Katalogangaben zu unterscheiden. Objekte, die nicht im
+    Katalog stehen, bleiben leer.
 - Ohne `--write` ist jeder Aufruf ein Probelauf. Alles läuft in einer
   Transaktion; bei einem Fehler wird nichts geändert.
 
@@ -48,9 +55,18 @@ In Produktion vorher die Tabelle sichern, dann Probelauf und Lauf im Container:
 ```
 pg_dump -h <host> -U <user> -d <datenbank> -Fc -t observation_request_position \
     -f positionen-vorher-$(date +%Y%m%d).dump
+
+# empfohlen: Zeilen ohne alte Koordinaten bleiben leer
 docker exec -it <container> python -m datamigrations coordinates_to_deg
 docker exec -it <container> python -m datamigrations coordinates_to_deg --write
+
+# oder: Zeilen ohne alte Koordinaten aus dem Katalog füllen
+docker exec -it <container> python -m datamigrations coordinates_to_deg --fill-from-catalogue
+docker exec -it <container> python -m datamigrations coordinates_to_deg --fill-from-catalogue --write
 ```
+
+Das Füllen aus dem Katalog lässt sich mit `--fill-from-catalogue --write` auch später
+nachholen; schon übernommene Zeilen bleiben dabei unverändert.
 
 Zurück geht es, indem man die drei Spalten wieder leert. Das trifft aber auch
 Zeilen, die nach der Migration über das Formular gespeichert wurden; sicherer ist
