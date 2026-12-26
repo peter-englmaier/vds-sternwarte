@@ -697,6 +697,8 @@ _WATCH_VISIBILITY_ON_LOAD = """
 window.visibilityHeights = []; window.visibilityResults = 0;
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.target-visibility').forEach(el => {
+    // Eine schnelle Antwort kann schon vor DOMContentLoaded angezeigt sein
+    if (el.dataset.shownQuery) window.visibilityResults += 1;
     new MutationObserver(records => {
       if (records.some(r => r.attributeName === 'data-shown-query')) window.visibilityResults += 1;
     }).observe(el, { attributes: true });

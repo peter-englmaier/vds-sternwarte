@@ -3,6 +3,7 @@ webserver_port = 5123 # use this port for the test web server
 
 from behave import fixture, use_fixture
 
+import http.client
 import logging
 import os
 import threading
@@ -52,7 +53,7 @@ class TestConfig:
 
 
 # ---------------------------------------------------------------------------
-# Laufende Requests zählen
+# Szenarien voneinander trennen
 # ---------------------------------------------------------------------------
 # Die In-Memory-DB nutzt eine einzige Verbindung für Testcode und Webserver.
 # Hintergrund-Requests (fetch) der Seite des vorigen Szenarios dürfen daher
@@ -60,15 +61,23 @@ class TestConfig:
 # löschen und neu anlegen; sonst rollt ihr Teardown die Daten des nächsten
 # Szenarios zurück (ObjectDeletedError) oder sie lesen gelöschte Tabellen.
 #
-# Zum Vergleich mit dem alten Verhalten schaltet BEHAVE_SKIP_IDLE_WAIT=1 das
-# Warten auf Ruhe ab.
+# Laufende Requests zu zählen reicht nicht: Der Testserver nimmt immer nur eine
+# Verbindung an, weitere warten unsichtbar in der Warteschlange des Sockets.
+# Deshalb wird zwischen den Szenarien erst gesperrt (neue Requests bekommen 503)
+# und dann ein eigener Request ans Ende der Schlange gestellt. Ist er beantwortet,
+# sind alle früheren fertig. Das setzt voraus, dass der Server die Requests
+# nacheinander bearbeitet (kein ThreadingMixIn).
+#
+# Zum Vergleich mit dem Verhalten ohne Trennung schaltet BEHAVE_SKIP_IDLE_WAIT=1
+# beides ab.
 log = logging.getLogger(__name__)
 IDLE_TIMEOUT = 5  # Sekunden
+IDLE_PATH = '/__idle__'  # beantwortet ScenarioGate selbst, ohne App und DB
 SKIP_IDLE_WAIT = os.environ.get('BEHAVE_SKIP_IDLE_WAIT', '') not in ('', '0')
 
 
-class InFlight:
-    """WSGI-Middleware: zählt laufende Requests, damit die Tests auf Ruhe warten können."""
+class ScenarioGate:
+    """WSGI-Middleware: hält Requests zwischen den Szenarien von App und DB fern."""
 
     def __init__(self, app):
         """
@@ -78,55 +87,86 @@ class InFlight:
             Die eigentliche WSGI-Anwendung.
         """
         self.app = app
-        self.count = 0
-        self.cond = threading.Condition()
+        self.closed = False
 
     def __call__(self, environ, start_response):
-        """Request zählen, weiterreichen und erst nach vollständiger Antwort austragen."""
-        with self.cond:
-            self.count += 1
+        """Request an die App weiterreichen, bei geschlossener Sperre mit 503 abweisen."""
+        if environ.get('PATH_INFO') == IDLE_PATH:
+            start_response('204 No Content', [])
+            return []
+        if self.closed:
+            start_response('503 Service Unavailable', [('Content-Length', '0')])
+            return []
+        # vollständig einsammeln: große statische Dateien gehen so in einem Stück
+        # hinaus statt in vielen kleinen, die Seite lädt schneller und gleichmäßiger
+        result = self.app(environ, start_response)
         try:
-            result = self.app(environ, start_response)
-            try:
-                return list(result)
-            finally:
-                if hasattr(result, 'close'):
-                    result.close()
+            return list(result)
         finally:
-            with self.cond:
-                self.count -= 1
-                self.cond.notify_all()
+            if hasattr(result, 'close'):
+                result.close()
 
-    def wait_idle(self, timeout=IDLE_TIMEOUT):
-        """Warten, bis kein Request mehr läuft.
+    def open(self):
+        """Requests wieder an die App durchlassen."""
+        self.closed = False
+
+    def close_and_drain(self, timeout=IDLE_TIMEOUT):
+        """Sperren und warten, bis alle vorher begonnenen Requests fertig sind.
+
+        Parameters
+        ----------
+        timeout : float
+            Höchste Wartezeit in Sekunden.
 
         Returns
         -------
         bool
-            False, wenn nach ``timeout`` Sekunden noch Requests laufen.
+            False, wenn der Server nicht rechtzeitig fertig wurde.
         """
-        with self.cond:
-            return self.cond.wait_for(lambda: self.count == 0, timeout)
+        self.closed = True
+        connection = http.client.HTTPConnection('localhost', webserver_port, timeout=timeout)
+        try:
+            connection.request('GET', IDLE_PATH)
+            return connection.getresponse().status == 204
+        except (OSError, http.client.HTTPException):
+            log.warning('Testserver antwortet nicht auf %s', IDLE_PATH, exc_info=True)
+            return False
+        finally:
+            connection.close()
+
+
+class BehaveServer(simple_server.WSGIServer):
+    """Testserver mit längerer Warteschlange.
+
+    Der Standard sind 5 wartende Verbindungen. Chrome öffnet beim Laden einer Seite
+    mehr; überzählige gehen verloren, und der Seite fehlt dann z. B. ein Skript.
+    """
+    request_queue_size = 128
 
 
 def settle_browser(context):
-    """Seite verlassen und warten, bis der Server keine Requests mehr bearbeitet.
+    """Seite verlassen, Server sperren und leerlaufen lassen, dann Cookies löschen.
 
-    about:blank beendet Timer und offene fetch-Aufrufe der Seite, sodass keine
-    neuen Requests nachkommen; danach werden die bereits laufenden abgewartet.
-    Die Cookies werden vorher gelöscht, solange die Seite noch auf localhost
-    steht: Auf about:blank würde delete_all_cookies() sie nicht mehr erreichen
-    und das Login des Szenarios bliebe für das nächste bestehen.
+    about:blank beendet Timer und offene fetch-Aufrufe der Seite. Die Cookies werden
+    erst nach dem Leerlaufen gelöscht, damit die Antwort eines späten Requests das
+    Session-Cookie nicht wieder setzt. Das geht über das DevTools-Protokoll, weil
+    delete_all_cookies() auf about:blank die Cookies von localhost nicht erreicht.
+
+    Wird der Server nicht fertig, bricht der Testlauf ab: Weitere Szenarien würden
+    sonst sporadisch an fremden Stellen scheitern.
     """
     if SKIP_IDLE_WAIT:
         return
     try:
-        context.driver.delete_all_cookies()
         context.driver.get('about:blank')
     except Exception:
         log.warning('Browser konnte about:blank nicht laden', exc_info=True)
-    if not context.inflight.wait_idle():
-        log.warning('Nach %s s laufen noch %s Requests', IDLE_TIMEOUT, context.inflight.count)
+    if not context.gate.close_and_drain():
+        context.abort(f'Testserver ist nach {IDLE_TIMEOUT} s noch beschäftigt')
+    try:
+        context.driver.execute_cdp_cmd('Network.clearBrowserCookies', {})
+    except Exception:
+        log.warning('Cookies konnten nicht gelöscht werden', exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -144,9 +184,9 @@ def before_all(context):
     context._flask_app = create_app(TestConfig)
     context._flask_db = _db
     # start server
-    context.server = simple_server.WSGIServer(("localhost", webserver_port), WSGIRequestHandler)
-    context.inflight = InFlight(context._flask_app)
-    context.server.set_app(context.inflight)
+    context.server = BehaveServer(("localhost", webserver_port), WSGIRequestHandler)
+    context.gate = ScenarioGate(context._flask_app)
+    context.server.set_app(context.gate)
     context.pa_app = threading.Thread(target=context.server.serve_forever)
     context.pa_app.start()
 
@@ -171,6 +211,8 @@ def before_scenario(context, scenario):
     from webapp.users.setup_users import setup_users
     setup_users()
     context.client = context._flask_app.test_client()
+    # Tabellen und Rollen stehen: ab jetzt darf der Browser wieder an die App
+    context.gate.open()
 
 
 def after_scenario(context, scenario):
