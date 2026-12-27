@@ -52,14 +52,14 @@ def complete_feedback(context):
         f'Abschließen ergab {context.response.status_code} statt Weiterleitung')
 
 
-@then(u'the feedback form "{page}" shows the id of the last Antrag in the heading')
-def feedback_heading_has_id(context, page):
-    """Überschrift des Rückmeldeformulars (``fill`` ausfüllen, ``edit`` korrigieren) mit Antrags-ID."""
+@then(u'the feedback form "{page}" shows the id of the last Antrag and "{state}" in the heading')
+def feedback_heading(context, page, state):
+    """Überschrift des Rückmeldeformulars (``fill`` ausfüllen, ``edit`` korrigieren) mit Antrags-ID und Stand."""
     suffix = {'fill': '', 'edit': '/edit'}[page]
     response = context.client.get(f'/feedback/{_feedback(context).id}{suffix}')
     assert response.status_code == 200, response.status_code
-    heading = f'<h2>Beobachtungsrückmeldung #{context.last_order_id} '
-    assert heading in response.get_data(as_text=True), 'Antrags-ID fehlt in der Überschrift'
+    heading = f'<h2>Beobachtungsrückmeldung #{context.last_order_id} – {state}</h2>'
+    assert heading in response.get_data(as_text=True), f'Überschrift {heading!r} fehlt'
 
 
 @then(u'the feedback of the last Antrag is completed')
