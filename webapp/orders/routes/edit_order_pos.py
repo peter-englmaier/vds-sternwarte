@@ -24,6 +24,7 @@ from webapp.orders.orderservices import (
     filterset_quantities,
     position_data,
     group_blocks,
+    posted_block_numbers,
     set_position_choices,
     apply_head,
     save_positions_service,
@@ -63,6 +64,10 @@ def edit_order_pos(order_id):
       approval and freeze the reservation.
     * ``resolve_coordinates``: look up the coordinates of the targets and show
       the form again without saving.
+
+    If the entered data cannot be saved (see
+    :func:`~webapp.orders.orderservices.order_form_errors`), the form is shown
+    again with the entered data and nothing is saved.
 
     Parameters
     ----------
@@ -173,7 +178,21 @@ def edit_order_pos(order_id):
         if errors:
             for message in errors:
                 flash(message, "warning")
-            return redirect(url_for("orders.edit_order_pos", order_id=order_id))
+            # Seite mit den Eingaben wieder anzeigen statt umzuleiten, sonst wären sie verloren
+            form.head.status_label.data = order_head.status_label
+            set_position_choices(form, selected_observatory_id)
+            form.head.observatory_name.choices = [
+                choice for choice in form.head.observatory_name.choices
+                if choice[0] == str(selected_observatory_id)
+            ]
+            return render_template(
+                "edit_order_pos.html",
+                expert_mode=expert_mode,
+                form=form,
+                order_id=order_id,
+                blocks=group_blocks(posted_block_numbers(request.form, len(form.positions))),
+                filterset_quantities=filterset_quantities(),
+            )
         # Kopf speichern
         apply_head(order_head, form.head)
         order_head.name = form.head.requester_name.data

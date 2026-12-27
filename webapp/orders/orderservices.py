@@ -808,6 +808,12 @@ def order_form_errors(form):
     # Objektname ist Pflicht; Katalogtreffer und Koordinaten sind es nicht
     if any(not (strip_marker(pos_form.target.data) or "").strip() for pos_form in form.positions):
         errors.append("Bitte gib in jedem Block einen Objektnamen an.")
+    # PostgreSQL lehnt längere Texte ab; Grenze aus der Spaltendefinition
+    remark_length = len(form.head.remark.data or "")
+    remark_limit = ObservationRequest.remark.type.length
+    if remark_length > remark_limit:
+        errors.append(f"Die Anmerkungen sind mit {remark_length} Zeichen zu lang. "
+                      f"Bitte kürze sie auf höchstens {remark_limit} Zeichen.")
     return errors
 
 
