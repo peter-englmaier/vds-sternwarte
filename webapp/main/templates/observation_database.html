@@ -43,6 +43,7 @@
     {% set observatory = observatory_titles.get(feedback.request_observatory_id) %}
     {% set remarks = remark_lines(feedback) %}
     <template class="obs-row-info"><dl>
+        <dt>Antrags-ID</dt><dd>{{ value_or_dash(request_label(feedback)) }}</dd>
         <dt>Datum</dt><dd>{{ feedback.request_date.strftime('%d.%m.%Y') }}</dd>
         {% if entry %}
         <dt>Objekt</dt><dd>{{ value_or_dash(entry.target) }}</dd>
@@ -203,8 +204,8 @@
         name="q"
         value="{{ search }}"
         class="form-control form-control-sm"
-        placeholder="Suche: Objekt, Rubrik, Personen, Verzeichnis, Bemerkung …"
-        aria-label="Suche nach Objekt, Rubrik, Antragsteller, Observer oder Verzeichnis"
+        placeholder="Suche: Antrags-ID (#123), Objekt, Rubrik, Personen, Verzeichnis, Bemerkung …"
+        aria-label="Suche nach Antrags-ID, Objekt, Rubrik, Antragsteller, Observer oder Verzeichnis"
         autocomplete="off"
     >
 
@@ -297,6 +298,7 @@
         <thead>
             <tr>
                 {{ col_th('Aktion', 'action', 'action') }}
+                {{ col_th('ID', 'request', 'request', 'Antrags-ID') }}
                 {{ col_th('Datum', 'date', 'date') }}
                 {{ col_th('Objekt', 'target', 'target') }}
                 {{ col_th('Rubrik', 'rubrik', 'rubrik') }}
@@ -317,6 +319,7 @@
             {% for feedback, entry in rows %}
             <tr>
                 <td class="obs-fit">{{ edit_button(feedback) }}{{ row_info(feedback, entry) }}</td>
+                <td class="obs-fit obs-request">{{ value_or_dash(request_label(feedback)) }}</td>
                 <td class="obs-fit">{{ feedback.request_date.strftime('%d.%m.%Y') }}</td>
                 {% if entry %}
                 <td class="obs-object" title="{{ entry.target or '' }}"><div>{{ value_or_dash(entry.target) }}</div></td>
@@ -384,7 +387,7 @@
                 </td>
             </tr>
             {% else %}
-            <tr><td colspan="14" class="text-muted">Keine Beobachtungen für diese Spaltenfilter.</td></tr>
+            <tr><td colspan="15" class="text-muted">Keine Beobachtungen für diese Spaltenfilter.</td></tr>
             {% endfor %}
         </tbody>
     </table>

@@ -63,13 +63,36 @@ def can_copy_order(order, user):
     return order.user_id == user.id or order.status != ORDER_STATUS_CREATED
 
 
+def copied_remark(order):
+    """Return the remark for a copy of an order, prefixed with the order's id.
+
+    The prefix reminds the user to revise the remark. When a copy is copied
+    again, the new prefix is put in front of the old one.
+
+    Parameters
+    ----------
+    order : ObservationRequest
+        Order that is copied.
+
+    Returns
+    -------
+    str
+        ``"Antragskopie von #123: <remark>"``, without the colon if the order
+        has no remark.
+    """
+    remark = (order.remark or '').strip()
+    prefix = f'Antragskopie von #{order.id}'
+    return f'{prefix}: {remark}' if remark else prefix
+
+
 def copy_order_form_data(order, user):
     """Return the data that fill the new-order form with a copy of an order.
 
     Nothing is saved: like a new order, the copy is stored only when the user
     saves the form, and only then gets its date and reservation. The copy
-    therefore starts without a date. Poweruser and remark are always copied;
-    for an order of another user, the participants become the user.
+    therefore starts without a date. Poweruser and remark are always copied,
+    the remark with a prefix (see ``copied_remark``); for an order of another
+    user, the participants become the user.
     ``lights_path`` belongs to the feedback and is not part of the order form.
 
     Parameters
@@ -91,7 +114,7 @@ def copy_order_form_data(order, user):
         "observatory_name": str(order.request_observatory_id),
         "poweruser_name": str(order.request_poweruser_id) if order.request_poweruser_id else "",
         "request_type": order.request_type,
-        "remark": order.remark,
+        "remark": copied_remark(order),
     }
     positions = (
         ObservationRequestPosition.query.filter_by(observation_request_id=order.id)

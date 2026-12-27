@@ -36,6 +36,37 @@ Feature: Beobachtungsdatenbank
     Then the observation database does not list "M 42"
 
   @db
+  Scenario: Die Antrags-ID steht in der Liste und ist durchsuchbar
+    When I open the observation database
+    Then the observation database shows the id of the last Antrag
+    When I search the observation database for the id of the last Antrag with "#{id}"
+    Then the observation database shows the id of the last Antrag
+    When I search the observation database for the id of the last Antrag with "{id}"
+    Then the observation database shows the id of the last Antrag
+    When I search the observation database for the id of the last Antrag with "#{id}0"
+    Then the observation database does not list "M 42"
+
+  @db
+  Scenario Outline: Ein Teil der Antrags-ID genügt für die Suche
+    Given the feedback of the last Antrag belongs to the Antrag 4123
+    When I search the observation database for "<text>"
+    Then the observation database <result> "M 42"
+
+    Examples:
+      | text  | result        |
+      | 4123  | lists         |
+      | 12    | lists         |
+      | #41   | lists         |
+      | #12   | does not list |
+
+  @db
+  Scenario: Der Spaltenfilter grenzt auf die Antrags-ID ein
+    When I filter the observation database by the id of the last Antrag
+    Then the observation database shows the id of the last Antrag
+    When I filter the observation database by the id "abc"
+    Then the observation database shows "Keine Beobachtungen für diese Spaltenfilter." without link
+
+  @db
   Scenario: Der Antragsteller darf korrigieren
     When I open the observation database
     Then the observation database offers to correct the last Antrag

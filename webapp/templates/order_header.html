@@ -8,17 +8,18 @@
      {{ order_remarks(header) }} #}
 
 {# Kopf in zwei Zeilen.
-   Zeile 1: Titel ("Antrag", ohne Nummer), Ort (Kurzname des Standorts, voller Name im Tooltip) und
+   Zeile 1: Titel mit Antrags-ID ("Antrag #123"), Ort (Kurzname des Standorts, voller Name im Tooltip) und
    Nacht, bei einer Reservierung der iCal-Link; rechts der Status wie die Kästen im Diagramm
    (status_flow.drawio.svg): hell, grauer Rahmen, fette Schrift, für alle Stati gleich.
    Zeile 2: Antragsteller → Poweruser, Typ und bei einer Vormerkung die Frist.
    title: Überschrift;
-   source_id: Nummer des Originalantrags (Rückmeldung), in Zeile 2 verlinkt #}
+   source_id: Nummer des Originalantrags (Rückmeldung), in Zeile 2 verlinkt; die eigene ID der
+   Rückmeldung entfällt dann im Titel #}
 {% macro order_header(order, header, title='Antrag', source_id=none) %}
 {% set observatory = header.observatory %}
 {% set reservation = header.reservation %}
 <div class="d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
-    <h2 class="mb-0">{{ title }}</h2>
+    <h2 class="mb-0 order-title">{{ title }}{% if not source_id %} #{{ order.id }}{% endif %}</h2>
     <h2 class="mb-0 fw-normal text-muted order-night">
         <span{% if observatory %} title="{{ observatory.full_label }}"{% endif %}>{{ observatory.short_label if observatory else '-' }}</span>
         {%- if header.night %} · {{ header.night }}{% endif %}

@@ -32,6 +32,14 @@ Feature: Beobachtungsrückmeldung abschließen
     And the first row of the feedback has "lights_path" "Astro-Aufnahmen Tak 160ED/2026/M42"
 
   @db
+  Scenario: Die ID des Originalantrags steht im Kopf, beim Ausfüllen und beim Korrigieren
+    Then the feedback form "fill" shows the id of the last Antrag in the heading
+    When I complete the feedback of the last Antrag with:
+      | lights_path                        |
+      | Astro-Aufnahmen Tak 160ED/2026/M42 |
+    Then the feedback form "edit" shows the id of the last Antrag in the heading
+
+  @db
   Scenario: Mosaik-Panel wird gespeichert
     When I complete the feedback of the last Antrag with:
       | mosaic | mosaic_panel |

@@ -42,6 +42,14 @@ def no_browse_url(context):
     set_browse_url(context, '')
 
 
+@given(u'the feedback of the last Antrag belongs to the Antrag {number:d}')
+def set_source_request(context, number):
+    """Antrags-ID der Rückmeldung fest setzen, damit Teile der Nummer prüfbar sind."""
+    feedback = ObservationRequest.query.filter_by(source_request_id=context.last_order_id).one()
+    feedback.source_request_id = number
+    db.session.commit()
+
+
 @when(u'I open the observation database')
 def open_database(context):
     """Beobachtungsdatenbank ohne Filter aufrufen (neuester Monat mit Einträgen)."""
@@ -52,6 +60,31 @@ def open_database(context):
 def search_database(context, text):
     """Beobachtungsdatenbank mit Suchtext aufrufen."""
     _open(context, q=text)
+
+
+@when(u'I search the observation database for the id of the last Antrag with "{pattern}"')
+def search_database_for_id(context, pattern):
+    """Nach der Antrags-ID suchen; ``{id}`` im Suchtext steht für die ID."""
+    _open(context, q=pattern.replace('{id}', str(context.last_order_id)))
+
+
+@when(u'I filter the observation database by the id of the last Antrag')
+def filter_database_by_id(context):
+    """Spaltenfilter ID auf den zuletzt angelegten Antrag setzen, nach ID sortiert."""
+    _open(context, cf_request=f'#{context.last_order_id}', sort='request')
+
+
+@when(u'I filter the observation database by the id "{value}"')
+def filter_database_by_value(context, value):
+    """Spaltenfilter ID auf einen beliebigen Wert setzen, auch einen ungültigen."""
+    _open(context, cf_request=value)
+
+
+@then(u'the observation database shows the id of the last Antrag')
+def shows_order_id(context):
+    """Die Spalte ID enthält die Nummer des Originalantrags."""
+    cell = f'<td class="obs-fit obs-request">#{context.last_order_id}</td>'
+    assert cell in context.page, f'{cell!r} fehlt in der Liste'
 
 
 @then(u'the observation database lists "{target}"')
