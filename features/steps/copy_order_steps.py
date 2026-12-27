@@ -123,10 +123,14 @@ def copy_page_poweruser(context, email):
     assert f'<option selected value="{user.id}">' in select.group(0), select.group(0)
 
 
-@then(u'the copy page shows "{text}"')
-def copy_page_shows(context, text):
-    """Ein Text (z. B. die eigene Anmerkung) steht auf der Seite."""
-    assert text in context.response.get_data(as_text=True), f'"{text}" fehlt'
+@then(u'the copy page has the remark "{pattern}"')
+def copy_page_remark(context, pattern):
+    """Inhalt des Feldes Anmerkungen; ``{id}`` steht für die ID des kopierten Antrags."""
+    body = context.response.get_data(as_text=True)
+    field = re.search(r'<textarea[^>]*name="head-remark"[^>]*>(.*?)</textarea>', body, re.S)
+    assert field, 'Feld Anmerkungen fehlt'
+    expected = pattern.replace('{id}', str(context.last_order_id))
+    assert field.group(1).strip() == expected, f'Anmerkung {field.group(1)!r}'
 
 
 @then(u'the copy page does not show "{text}"')
@@ -182,10 +186,10 @@ def saved_copy(context, email, value):
 
 @then(u'the saved copy of "{email}" has the poweruser and remark of the last Antrag')
 def saved_copy_head(context, email):
-    """PowerUser und Anmerkung sind aus dem fremden Antrag übernommen."""
+    """PowerUser und Anmerkung (mit Hinweis auf die Kopie) sind aus dem fremden Antrag übernommen."""
     db.session.expire_all()
     user = User.query.filter_by(email=email).one()
     copy = ObservationRequest.query.filter_by(user_id=user.id).one()
     original = db.session.get(ObservationRequest, context.last_order_id)
     assert copy.request_poweruser_id == original.request_poweruser_id, copy.request_poweruser_id
-    assert copy.remark == original.remark, copy.remark
+    assert copy.remark == f'Antragskopie von #{original.id}: {original.remark}', copy.remark

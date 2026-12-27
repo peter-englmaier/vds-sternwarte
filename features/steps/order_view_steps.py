@@ -85,6 +85,13 @@ def _block_row(context, number):
     return context.driver.find_element(By.CSS_SELECTOR, f'.order-blocks tr[data-block="{number - 1}"]')
 
 
+@then(u'the title of the order view is "{title}" with the id of the last Antrag')
+def order_view_title(context, title):
+    """Titel im Kopf mit der Antrags-ID, z. B. "Antrag #123"."""
+    text = context.driver.find_element(By.CSS_SELECTOR, '.order-title').text
+    assert text == f'{title} #{context.last_order_id}', f'Titel {text!r}'
+
+
 @then(u'the site of the order view is "{text}" with the tooltip "{title}"')
 def order_view_site_shows(context, text, title):
     """Ort im Kopf: Kurzname des Standorts, voller Name im Tooltip."""

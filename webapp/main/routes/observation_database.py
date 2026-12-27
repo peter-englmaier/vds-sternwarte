@@ -28,6 +28,7 @@ MONTH_NAMES = (
 
 # Sortierung: Schlüssel -> (Beschriftung, absteigend als Standard)
 SORT_CHOICES = {
+    'request': ('Antrags-ID', True),
     'date': ('Datum', True),
     'target': ('Objekt', False),
     'rubrik': ('Rubrik', False),
@@ -49,6 +50,7 @@ SORT_CHOICES = {
 # URL-Parameter cf_<Schlüssel>, mehrfach möglich; EMPTY_VALUE steht für leere Zellen.
 COLUMN_FILTERS = {
     'action': 'Aktion',
+    'request': 'Antrags-ID',
     'date': 'Datum',
     'observatory': 'Observatorium',
     'target': 'Objekt',
@@ -117,6 +119,11 @@ def remark_lines(feedback):
     ]
 
 
+def request_label(feedback):
+    """Antrags-ID wie in Kopfzeile und Mails ('#123'); leer bei Rückmeldungen ohne Antrag."""
+    return f'#{feedback.source_request_id}' if feedback.source_request_id else ''
+
+
 def mosaic_label(entry):
     """Sortierwert der Spalte Mosaik: 'Panel 3', 'Mosaik' (ohne Nummer) oder 'Nein'."""
     if not entry.get('mosaic'):
@@ -138,6 +145,10 @@ def _column_option_key(column, value):
         if value.startswith('Panel '):
             return (0, int(value.split()[1]), '')
         return (0, 10**6 if value == 'Mosaik' else 10**7, '')
+    if column == 'request':
+        # Werte aus der URL (cf_request) können beliebiger Text sein
+        number = value.removeprefix('#')
+        return (0, -int(number), '') if number.isdecimal() else (1, 0, value)
     if column == 'date':
         day, month, year = value.split('.')
         return (0, -int(year + month + day), '')
@@ -402,9 +413,16 @@ def observation_database():
             if user_id
         )
 
-    def entry_matches(feedback, entry, by_person):
+    def feedback_matches(feedback):
+        """Trifft die Suche die Rückmeldung als Ganzes (Antrags-ID oder Person)?
+
+        Teile der ID genügen: "12" findet #12, #123 und #312, "#12" nur #12 und #123.
+        """
+        return needle in request_label(feedback) or person_matches(feedback)
+
+    def entry_matches(feedback, entry, by_feedback):
         """Prüft einen Eintrag gegen Suchtext, Teleskop, Filter und Rubrik."""
-        if needle and not by_person and not any(
+        if needle and not by_feedback and not any(
             needle in (value or '').lower()
             for value in (entry['target'], *object_names(entry['target']),
                           entry['target_objecttype'], *entry['lights_paths'],
@@ -421,14 +439,14 @@ def observation_database():
 
     rows = []
     for feedback in feedbacks:
-        by_person = bool(needle) and person_matches(feedback)
+        by_feedback = bool(needle) and feedback_matches(feedback)
         entries = summarize_positions(feedback.positions, filtersets)
         if not entries:
             only_search = not (selected_telescope or selected_filter or selected_rubrik)
-            if not entry_filters_active or (by_person and only_search):
+            if not entry_filters_active or (by_feedback and only_search):
                 rows.append((feedback, None))
             continue
-        rows.extend((feedback, entry) for entry in entries if entry_matches(feedback, entry, by_person))
+        rows.extend((feedback, entry) for entry in entries if entry_matches(feedback, entry, by_feedback))
 
     # --- Spaltenfilter (Kopfzeile) ---------------------------------------
     def number_text(value):
@@ -441,6 +459,7 @@ def observation_database():
         observatory = observatories.get(feedback.request_observatory_id)
         values = {
             'action': action_flags(feedback),
+            'request': [request_label(feedback)],
             'date': [feedback.request_date.strftime('%d.%m.%Y')],
             'observatory': [observatory or ''],
             'target': [entry.get('target') or ('' if entry else 'Keine Aufnahmezeilen vorhanden')],
@@ -497,6 +516,8 @@ def observation_database():
         if sort != 'date' and not descending:
             # Bei Sortierung nach Namen: innerhalb gleicher Namen neueste zuerst
             day = (-feedback.request_date.toordinal(), -feedback.id)
+        if sort == 'request':
+            return (feedback.source_request_id or 0, day)
         if sort == 'target':
             return ((entry.get('target') or '').lower(), day)
         if sort == 'rubrik':
@@ -689,6 +710,7 @@ def observation_database():
         telescopes=telescopes,
         telescope_titles=telescope_titles,
         remark_lines=remark_lines,
+        request_label=request_label,
         can_edit=can_edit,
         flag_choices=FLAG_FILTERS,
     )

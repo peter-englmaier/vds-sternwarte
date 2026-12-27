@@ -22,7 +22,8 @@ Feature: Leseansicht eines Antrags
       | Testteleskop | M 42   | 83.82 | -5.39 | 10    | 90      |
     And the last Antrag has the remark "Bitte zuerst fokussieren\nDanach M 42"
     When I open the order view of the last Antrag in the browser
-    Then the order view shows "Entwurf"
+    Then the title of the order view is "Antrag" with the id of the last Antrag
+    And the order view shows "Entwurf"
     And the order view shows "Beobachtung"
     And the order view shows "PU noch offen"
     And the site of the order view is "Hakos" with the tooltip "Hakos (Hakos, Namibia)"
