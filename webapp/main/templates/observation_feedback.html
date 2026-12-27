@@ -35,7 +35,8 @@
     #coord-btn.visible { display: inline-block; }
 </style>
 
-<h2>Beobachtungsrückmeldung #{{ feedback.source_request_id }} – Statistik offen</h2>
+{# Korrigiert werden nur abgeschlossene Rückmeldungen (Status "Dokumentiert") #}
+<h2>Beobachtungsrückmeldung #{{ feedback.source_request_id }} – {{ 'Korrektur' if feedback.status == CONSTANTS.ORDER_STATUS_DOCUMENTED else 'Statistik offen' }}</h2>
 
 <p>
     Dein Antrag vom {{ feedback.request_date.strftime('%d.%m.%Y') }}
