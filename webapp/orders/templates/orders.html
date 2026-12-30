@@ -22,6 +22,63 @@
     {% endif %}
 {% endmacro %}
 
+{# Tabelle eigener Anträge für einen Abschnitt; Bearbeiten und Löschen nur bei Entwürfen #}
+{% macro order_table(orders) %}
+<div class="table-responsive">
+<table class="table table-bordered table-striped table-hover order-columns">
+    <thead>
+        <tr>
+            <th class="col-action">Aktion</th>
+            <th class="col-status"><a href="{{ url_for('orders.status_flow') }}" title="Ablauf der Antragsstati">Status <i class="bi bi-question-circle"></i></a></th>
+            <th class="col-date">Datum</th>
+            <!-- <th>Antragsteller</th> -->
+            <th class="col-observatory">Observatorium</th>
+            <!-- <th>Motivation</th> -->
+            <th class="col-person">Poweruser</th>
+            <th class="col-type">Type</th>
+            <th>Anmerkungen</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for order in orders %}
+        <tr>
+            <td>
+                <a href="{{ url_for('orders.show_order_positions', order_id=order.id) }}" class="btn btn-sm btn-primary" title="Anzeigen">
+                    <i class="bi bi-eye"></i>
+                </a>
+                {% if order.status == CONSTANTS.ORDER_STATUS_CREATED %}
+                    <a href="{{ url_for('orders.edit_order_pos', order_id=order.id) }}" class="btn btn-sm btn-success" title="Bearbeiten">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                    <form method="post" action="{{ url_for('orders.delete_order', order_id=order.id) }}" class="d-inline" onsubmit="return confirm('Antrag wirklich löschen?');">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-sm btn-danger" title="Löschen">
+                      <i class="bi bi-trash"></i>
+                      </button>
+                    </form>
+                {% endif %}
+
+                <a href="{{ url_for('orders.copy_order', order_id=order.id) }}"
+                   class="btn btn-sm btn-info" title="Kopieren">
+                    <i class="bi bi-files"></i>
+                </a>
+
+            </td>
+            <td>{{ order.status_label }}</td>
+            <td>{{ order.date_info }} <small class="text-muted d-block">({{ order.reservation_info }})</small></td>
+            <!-- <td>{{ order.name }}</td> -->
+            <td title="{{ order.observatory_name.full_label }}">{{ order.observatory_name.short_label or '-' }}</td>
+            <!-- <td>{{ order.request_purpose }}</td> -->
+            <td>{{ order.poweruser_name if order.poweruser_name else '-' }}</td>
+            <td>{{ order.request_type }}</td>
+            <td>{{ order.remark }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endmacro %}
+
 {% block content %}
 
 {% if pending_feedback_orders %}
@@ -32,15 +89,16 @@
 </p>
 
 <div class="table-responsive">
-    <table class="table table-bordered table-striped table-hover">
+    <table class="table table-bordered table-striped table-hover order-columns">
         <thead>
             <tr>
-                <th>Rückmeldung</th>
-                <th><a href="{{ url_for('orders.status_flow') }}" title="Ablauf der Antragsstati">Status <i class="bi bi-question-circle"></i></a></th>
-                <th>Datum</th>
-                <th>Observatorium</th>
-                <th>Poweruser</th>
-                <th>Type</th>
+                <th class="col-feedback">Rückmeldung</th>
+                <th class="col-request">Antrag</th>
+                <th class="col-status"><a href="{{ url_for('orders.status_flow') }}" title="Ablauf der Antragsstati">Status <i class="bi bi-question-circle"></i></a></th>
+                <th class="col-date">Datum</th>
+                <th class="col-observatory">Observatorium</th>
+                <th class="col-person">Poweruser</th>
+                <th class="col-type">Type</th>
                 <th>Anmerkungen</th>
             </tr>
         </thead>
@@ -49,11 +107,8 @@
             {% for feedback in pending_feedback_orders %}
             <tr>
                 <td>
-    <a href="{{ url_for('orders.show_order_positions', order_id=feedback.source_request_id) }}" class="btn btn-sm btn-secondary" title="Show">
-                    <i class="bi bi-eye"></i>
-    </a>                    
     <a
-        class="btn btn-sm btn-primary"
+        class="btn btn-sm btn-success"
         href="{{ url_for('orders.observation_feedback', feedback_id=feedback.id) }}"
         title="Beobachtungsdaten bearbeiten"
         aria-label="Beobachtungsdaten bearbeiten"
@@ -63,13 +118,26 @@
     {{ cancel_button(feedback) }}
                 </td>
 
+                <td class="text-nowrap">
+                    {% if feedback.source_request_id %}
+                    <a href="{{ url_for('orders.show_order_positions', order_id=feedback.source_request_id) }}" class="btn btn-sm btn-primary"
+                       title="Antrag #{{ feedback.source_request_id }} anzeigen" aria-label="Antrag #{{ feedback.source_request_id }} anzeigen">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                    <a href="{{ url_for('orders.copy_order', order_id=feedback.source_request_id) }}" class="btn btn-sm btn-info"
+                       title="Antrag als Vorlage für einen neuen Antrag nutzen" aria-label="Antrag als Vorlage für einen neuen Antrag nutzen">
+                        <i class="bi bi-files"></i>
+                    </a>
+                    {% else %}-{% endif %}
+                </td>
+
                 <td>{{ feedback.status_label }}</td>
 
                 <td>
                     {{ feedback.request_date.strftime('%d.%m.%Y') }}
                 </td>
 
-                <td>{{ feedback.observatory_name }}</td>
+                <td title="{{ feedback.observatory_name.full_label }}">{{ feedback.observatory_name.short_label or '-' }}</td>
                 <td>{{ feedback.poweruser_name or '-' }}</td>
                 <td>{{ feedback.request_type }}</td>
                 <td>{{ feedback.remark or '-' }}</td>
@@ -91,13 +159,15 @@
 </p>
 
 <div class="table-responsive poweruser-feedback">
-    <table class="table table-bordered table-striped table-hover">
+    <table class="table table-bordered table-striped table-hover order-columns">
         <thead>
             <tr>
-                <th>Rückmeldung</th>
-                <th>Datum</th>
-                <th>Observatorium</th>
-                <th>Antragsteller</th>
+                <th class="col-action">Rückmeldung</th>
+                <th class="col-status">Status</th>
+                <th class="col-date">Datum</th>
+                <th class="col-observatory">Observatorium</th>
+                <th class="col-person">Antragsteller</th>
+                <th class="col-type">Type</th>
                 <th>Anmerkungen</th>
             </tr>
         </thead>
@@ -106,14 +176,16 @@
             <tr>
                 <td>
                     <a href="{{ url_for('orders.show_order_positions', order_id=feedback.source_request_id) }}"
-                       class="btn btn-sm btn-secondary" title="Antrag anzeigen" aria-label="Antrag anzeigen">
+                       class="btn btn-sm btn-primary" title="Antrag anzeigen" aria-label="Antrag anzeigen">
                         <i class="bi bi-eye"></i>
                     </a>
                     {{ cancel_button(feedback) }}
                 </td>
+                <td>{{ feedback.status_label }}</td>
                 <td>{{ feedback.request_date.strftime('%d.%m.%Y') }}</td>
-                <td>{{ feedback.observatory_name or '-' }}</td>
+                <td title="{{ feedback.observatory_name.full_label }}">{{ feedback.observatory_name.short_label or '-' }}</td>
                 <td>{{ feedback.applicant_name or '-' }}</td>
+                <td>{{ feedback.request_type }}</td>
                 <td>{{ feedback.remark or '-' }}</td>
             </tr>
             {% endfor %}
@@ -122,75 +194,15 @@
 </div>
 {% endif %}
 
-{% if orders|length > 0 %}
-
-
+{% if order_groups %}
 <h2>Anträge auf Teleskopzeiten</h2>
-{% if current_user.is_authenticated %}
-<p>
-    <span style="margin-right:50px;">
-        Antragssteller: {{current_user.firstname}} {{current_user.surname}} ({{current_user.name}})
-    </span>
-        Anzahl bisheriger Beobachtungsanträge: {{orders|length}}
-</p>
-
-<table class="table table-bordered table-striped table-hover">
-    <thead>
-        <tr>
-            <th>Aktion</th>
-            <th><a href="{{ url_for('orders.status_flow') }}" title="Ablauf der Antragsstati">Status <i class="bi bi-question-circle"></i></a></th>
-            <th>Datum</th>
-            <!-- <th>Antragsteller</th> -->
-            <th>Observatorium</th>
-            <!-- <th>Motivation</th> -->
-            <th>Poweruser</th>
-            <th>Type</th>
-            <th>Anmerkungen</th>
-        </tr>
-    </thead>
-    <tbody>
-    {% for order in orders %}
-        <tr>
-            <td>
-                <a href="{{ url_for('orders.show_order_positions', order_id=order.id) }}" class="btn btn-sm btn-secondary" title="Anzeigen">
-                    <i class="bi bi-eye"></i>
-                </a>
-                {% if order.status == CONSTANTS.ORDER_STATUS_CREATED %}
-                    <a href="{{ url_for('orders.edit_order_pos', order_id=order.id) }}" class="btn btn-sm btn-primary" title="Bearbeiten">
-                        <i class="bi bi-pencil"></i>
-                    </a>
-                    <form method="post" action="{{ url_for('orders.delete_order', order_id=order.id) }}" style="display:inline;" onsubmit="return confirm('Antrag wirklich löschen?');">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <button type="submit" class="btn btn-sm btn-danger" title="Löschen">
-                      <i class="bi bi-trash"></i>
-                      </button>
-                    </form>
-                {% endif %}
-
-                <a href="{{ url_for('orders.copy_order', order_id=order.id) }}"
-                   class="btn btn-sm btn-secondary" title="Kopieren">
-                    <i class="bi bi-files"></i>
-                </a>
-
-            </td>
-            <td>{{ order.status_label }}</td>
-            {% if order.date_is_reserved %}
-            <td>{{ order.date_info }}</td>
-            {% else %}
-            <td><small class="text-muted">Kopie von </small> {{ order.date_info }}<small class="text-muted"> (Kopie, nicht reserviert)</small></td>
-            {% endif %}
-            <!-- <td>{{ order.name }}</td> -->
-            <td>{{ order.observatory_name }}</td>
-            <!-- <td>{{ order.request_purpose }}</td> -->
-            <td>{{ order.poweruser_name if order.poweruser_name else '-' }}</td>
-            <td>{{ order.request_type }}</td>
-            <td>{{ order.remark }}</td>
-        </tr>
-    {% endfor %}
-    </tbody>
-</table>
-{% endif %}
-<br>
+{% for title, orders in order_groups %}
+<section class="order-group mb-4">
+    <h4>{{ title }} <span class="text-muted fw-normal">({{ orders | length }})</span></h4>
+    {{ order_table(orders) }}
+</section>
+{% endfor %}
+<p class="small text-muted">Anträge, deren Termin mehr als drei Tage zurückliegt, und abgeschlossene Beobachtungen stehen im Archiv.</p>
 {% endif %}
 <form method="post" action="{{ url_for('orders.actionhandler') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -199,8 +211,8 @@
       Neuen Antrag eingeben
 </button>
 
-<a class="btn btn-secondary" href="{{ url_for('main.home') }}" >Zur Startseite</a>
-<a class="btn btn-secondary" href="{{ url_for('main.user_order_history') }}" >Archiv</a>
+<a class="btn btn-primary" href="{{ url_for('main.home') }}" >Zur Startseite</a>
+<a class="btn btn-primary" href="{{ url_for('main.user_order_history') }}" >Archiv</a>
 </form>
 
 <!-- Meldungsfenster für Poweruser bei negativer Beobachtungsrückmeldung -->
@@ -250,7 +262,7 @@
             <div class="modal-footer">
                 <button
                     type="button"
-                    class="btn btn-secondary"
+                    class="btn btn-primary"
                     data-bs-dismiss="modal"
                 >
                     Abbrechen
@@ -322,7 +334,7 @@
             <div class="modal-footer">
                 <button
                     type="button"
-                    class="btn btn-secondary"
+                    class="btn btn-primary"
                     data-bs-dismiss="modal"
                 >
                     Abbrechen

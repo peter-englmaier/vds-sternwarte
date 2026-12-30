@@ -6,7 +6,7 @@ Feature: Antrag als Vorlage für einen neuen Antrag kopieren
   # wird auch das Datum reserviert; die Kopie beginnt ohne Datum. Eigene Anträge
   # lassen sich immer kopieren, fremde erst, wenn sie kein Entwurf mehr sind; dann
   # mit dem kopierenden Benutzer als Beteiligtem. Der Lights-Ordner wird nie kopiert.
-  # Die Anmerkung beginnt mit „Antragskopie von #<ID>“, damit sie überarbeitet wird.
+  # Die Anmerkung beginnt mit „Antragskopie von #<ID> vom <Datum>“, damit sie überarbeitet wird.
   Background:
     Given the following users are registered:
       | name  | firstname | surname | email          | password    | group           |
@@ -41,7 +41,7 @@ Feature: Antrag als Vorlage für einen neuen Antrag kopieren
     Then the copy page is a new Antrag without date
     And the copy page shows the objects "M 42" and "NGC 2467"
     And the copy page has the participants "Joe Tester" and does not show "Anna Andere"
-    And the copy page has the remark "Antragskopie von #{id}: Bitte mit Dithering"
+    And the copy page has the remark "Antragskopie von #{id} vom {date}: Bitte mit Dithering"
     And the copy page has the poweruser "paula@test.com" selected
     And the copy page does not show "Astro-Aufnahmen/2026/M42"
     And no Antrag was saved
@@ -53,7 +53,7 @@ Feature: Antrag als Vorlage für einen neuen Antrag kopieren
     Then the archive offers to copy the last Antrag
     When I open the copy of the last Antrag
     Then the copy page is a new Antrag without date
-    And the copy page has the remark "Antragskopie von #{id}: Bitte mit Dithering"
+    And the copy page has the remark "Antragskopie von #{id} vom {date}: Bitte mit Dithering"
     And no Antrag was saved
 
   @db
@@ -64,9 +64,9 @@ Feature: Antrag als Vorlage für einen neuen Antrag kopieren
     Then the copy page has the remark "<copied>"
 
     Examples:
-      | remark                       | copied                                               |
-      | \n                           | Antragskopie von #{id}                               |
-      | Antragskopie von #987: Flats | Antragskopie von #{id}: Antragskopie von #987: Flats |
+      | remark                       | copied                                                          |
+      | \n                           | Antragskopie von #{id} vom {date}                               |
+      | Antragskopie von #987: Flats | Antragskopie von #{id} vom {date}: Antragskopie von #987: Flats |
 
   @db
   Scenario: Kopie mit neuem Datum speichern

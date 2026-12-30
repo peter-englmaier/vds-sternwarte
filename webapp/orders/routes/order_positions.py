@@ -1,4 +1,4 @@
-"""Show an order with all positions and download it as iCalendar.
+"""Show an order or a feedback with all positions and download an order as iCalendar.
 
 Routes::
 
@@ -8,14 +8,21 @@ Routes::
 from datetime import datetime, timedelta
 from datetime import timezone
 
-from flask import render_template, abort, Response
+from flask import render_template, abort, Response, url_for
 from flask_login import current_user, login_required
 from icalendar import Calendar, Event
 
 from webapp.errors.handlers import error_404
 from webapp.model.db import ObservationRequest, ObservationRequestPosition, ObservatoryReservation, Observatory
 from webapp.orders import orders  # blueprint object
-from webapp.orders.constants import ORDER_STATUS_LABELS, USER_ROLE_USER
+from webapp.orders.constants import (
+    ORDER_STATUS_DOCUMENTED,
+    ORDER_STATUS_LABELS,
+    ORDER_STATUS_STATISTICS_OPEN,
+    USER_ROLE_USER,
+)
+from webapp.orders.feedbackservice import can_edit_feedback
+from webapp.orders.lights_storage import browse_url
 from webapp.users.utils import role_required
 from webapp.orders.orderservices import can_copy_order, can_edit_order, order_header, position_blocks
 
@@ -27,7 +34,7 @@ from webapp.orders.orderservices import can_copy_order, can_edit_order, order_he
 @login_required
 @role_required(USER_ROLE_USER)
 def show_order_positions(order_id):
-    """Show an order with all its positions, users, observatory and reservation.
+    """Show an order or a feedback with all its positions, users, observatory and reservation.
 
     :param order_id: id of the order.
     The header data come from :func:`~webapp.orders.orderservices.order_header`.
@@ -38,6 +45,10 @@ def show_order_positions(order_id):
     start a new order from a copy if the user may copy it
     (see :func:`~webapp.orders.orderservices.can_copy_order`).
 
+    A feedback is a copy of the order with its own id. It gets its own title, a link
+    to the order, the lights folders and the deviations. Its edit button opens the
+    feedback form; only the order itself can be copied.
+
     :return: rendered ``order_positions.html``, or the 404 page if the order
         does not exist.
     """
@@ -45,11 +56,40 @@ def show_order_positions(order_id):
     if not user_order:
         return error_404("Order does not exist")
     header = order_header(user_order)
+    is_feedback = user_order.source_request_id is not None or user_order.status == ORDER_STATUS_DOCUMENTED
+    if is_feedback:
+        edit_url = feedback_edit_url(user_order)
+    elif can_edit_order(user_order, current_user):
+        edit_url = url_for('orders.edit_order_pos', order_id=order_id)
+    else:
+        edit_url = None
     positions = ObservationRequestPosition.query.filter_by(observation_request_id=order_id).all()
     return render_template("order_positions.html", order=user_order, header=header,
-                           can_edit=can_edit_order(user_order, current_user),
-                           can_copy=can_copy_order(user_order, current_user),
+                           is_feedback=is_feedback, edit_url=edit_url, lights_url=browse_url,
+                           can_copy=not is_feedback and can_copy_order(user_order, current_user),
                            position_blocks=position_blocks(positions))
+
+
+def feedback_edit_url(feedback):
+    """Return the address to fill in or correct a feedback, or ``None`` if the user may not.
+
+    Parameters
+    ----------
+    feedback : ObservationRequest
+        The feedback.
+
+    Returns
+    -------
+    str or None
+        Form for an open feedback (requester only) or for the correction of a completed
+        one (see :func:`~webapp.orders.feedbackservice.can_edit_feedback`).
+    """
+    if feedback.status == ORDER_STATUS_STATISTICS_OPEN and feedback.user_id == current_user.id:
+        return url_for('orders.observation_feedback', feedback_id=feedback.id)
+    if can_edit_feedback(feedback, current_user):
+        return url_for('orders.edit_observation_feedback', feedback_id=feedback.id)
+    return None
+
 
 # --------------------------------------------------------------------
 # iCalendar-Download für Anträge

@@ -17,6 +17,9 @@ from .coordinates import coordinate_parts, format_coordinates, resolve_coordinat
 
 log = logging.getLogger(__name__)
 
+# So viele Tage nach dem Termin bleibt ein Antrag in der Antragsliste, danach steht er im Archiv.
+ARCHIVE_AFTER_DAYS = 3
+
 # --------------------------------------------------------------------------
 # Neuen Antrags-Positionssarz mit Defaultwerten initialisieren
 # Angenomme Defaultwerte. Könnte man auch aus Template Datensätzen holen
@@ -64,7 +67,7 @@ def can_copy_order(order, user):
 
 
 def copied_remark(order):
-    """Return the remark for a copy of an order, prefixed with the order's id.
+    """Return the remark for a copy of an order, prefixed with the order's id and date.
 
     The prefix reminds the user to revise the remark. When a copy is copied
     again, the new prefix is put in front of the old one.
@@ -77,11 +80,11 @@ def copied_remark(order):
     Returns
     -------
     str
-        ``"Antragskopie von #123: <remark>"``, without the colon if the order
+        ``"Antragskopie von #123 vom 28.01.2027: <remark>"``, without the colon if the order
         has no remark.
     """
     remark = (order.remark or '').strip()
-    prefix = f'Antragskopie von #{order.id}'
+    prefix = f'Antragskopie von #{order.id} vom {order.request_date:%d.%m.%Y}'
     return f'{prefix}: {remark}' if remark else prefix
 
 
@@ -913,11 +916,40 @@ def prepare_reservation_service(order_head):
     return reservation, None
 
 
+def archive_cutoff():
+    """Return the first request date that is not archived yet.
+
+    Returns
+    -------
+    datetime.date
+        Orders with an earlier request date belong to the archive, all others to
+        the order overview.
+    """
+    return date.today() - timedelta(days=ARCHIVE_AFTER_DAYS)
+
+
+def is_archived(order):
+    """Tell whether an order is too old for the overview and thus read-only.
+
+    Parameters
+    ----------
+    order : ObservationRequest
+        Order to check.
+
+    Returns
+    -------
+    bool
+        True if the request date is before :func:`archive_cutoff`.
+    """
+    return order.request_date.date() < archive_cutoff()
+
+
 def can_edit_order(order, user):
     """Tell whether a user may edit an order.
 
     Only the requester (or an admin) may edit, and only while the order is a
-    draft. A rejected order stays as it is; it can be copied into a new draft.
+    draft and not archived (see :func:`is_archived`). A rejected or archived order
+    stays as it is; it can be copied into a new draft.
 
     :param order: ``ObservationRequest`` to check.
     :param user: the user, usually ``current_user``.
@@ -925,7 +957,7 @@ def can_edit_order(order, user):
     """
     if order.user_id != user.id and not user.has_role(USER_ROLE_ADMIN):
         return False
-    return order.status == ORDER_STATUS_CREATED
+    return order.status == ORDER_STATUS_CREATED and not is_archived(order)
 
 
 def night_label(day):

@@ -1,10 +1,21 @@
 {% extends "layout.html" %}
 {% from "order_header.html" import order_header, order_remarks %}
-{% from "position_cells.html" import telescope_cell, coordinates_cell, mosaic_cell, own_coordinates_note %}
+{% from "position_cells.html" import telescope_cell, coordinates_cell, mosaic_cell, lights_cell, own_coordinates_note %}
 {% block content %}
 
+{# is_feedback: Beobachtungsrückmeldung (Kopie des Antrags) statt Antrag #}
+{% if is_feedback %}
+{{ order_header(order, header, title='Beobachtungsrückmeldung', source_id=order.source_request_id) }}
+{% else %}
 {{ order_header(order, header) }}
+{% endif %}
 {{ order_remarks(header) }}
+{% if is_feedback and order.deviations %}
+<div class="alert alert-secondary py-2 mb-4 order-deviations">
+    <div class="fw-semibold">Abweichungen</div>
+    {% for line in order.deviations.splitlines() if line.strip() %}<div>{{ line }}</div>{% endfor %}
+</div>
+{% endif %}
 
 {# Positionen, eine Tabellenzeile je Block #}
 <section class="order-blocks">
@@ -23,6 +34,9 @@
             <th>Filter</th>
             <th title="Bildanzahl">Anzahl</th>
             <th title="Einzelbelichtung in Sekunden">Bel. [s]</th>
+            {% if is_feedback %}
+            <th>Lights-Ordner</th>
+            {% endif %}
             <!-- <th>Startzeit</th>
             <th>Gain</th>
             <th>Offset</th>
@@ -47,8 +61,11 @@
             {{ mosaic_cell(rows) }}
             <!-- <td> {{ '✓' if head.target_coordinates_lock == '1' else '✗' }} </td> Nr183 unnötige Spaten -->
             <td class="text-nowrap order-filters">{% for order_pos in rows %}<div>{{ order_pos.filterset.name if order_pos.filterset else '-' }}</div>{% endfor %}</td>
-            <td class="text-end">{% for order_pos in rows %}<div>{{ order_pos.exposure_count }}</div>{% endfor %}</td>
-            <td class="text-end">{% for order_pos in rows %}<div>{{ order_pos.exposure_time }}</div>{% endfor %}</td>
+            <td class="text-end">{% for order_pos in rows %}<div>{{ order_pos.exposure_count if order_pos.exposure_count is not none else '-' }}</div>{% endfor %}</td>
+            <td class="text-end">{% for order_pos in rows %}<div>{{ order_pos.exposure_time if order_pos.exposure_time is not none else '-' }}</div>{% endfor %}</td>
+            {% if is_feedback %}
+            {{ lights_cell(rows, lights_url) }}
+            {% endif %}
             <!-- Startzeit, Gain, Offset, Dithern, Fokussieren: Nr183 unnötige Spaten -->
         </tr>
     {% endfor %}
@@ -60,16 +77,16 @@
 
 {# Aktionen unten links wie in der Bearbeiten-Ansicht (edit_order_pos.html) #}
 <div class="mt-3">
-  {% if can_edit %}
-  <a class="btn btn-primary" href="{{ url_for('orders.edit_order_pos', order_id=order.id) }}">Bearbeiten</a>
+  {% if edit_url %}
+  <a class="btn btn-success" href="{{ edit_url }}">Bearbeiten</a>
   {% endif %}
   {# Antrag als Vorlage für einen neuen (noch nicht gespeicherten) Antrag;
      fremde erst nach dem Einreichen (can_copy_order) #}
   {% if can_copy %}
-  <a class="btn btn-secondary" href="{{ url_for('orders.copy_order', order_id=order.id) }}"
+  <a class="btn btn-info" href="{{ url_for('orders.copy_order', order_id=order.id) }}"
      title="Neuen Antrag mit allen Aufnahmezeilen dieses Antrags beginnen">Als neuen Antrag kopieren</a>
   {% endif %}
-  <button type="button" class="btn btn-secondary" onclick="history.back();">Zurück</button>
+  <button type="button" class="btn btn-primary" onclick="history.back();">Zurück</button>
 </div>
 
 <script src="{{ url_for('static', filename='copy-text.js') }}"></script>

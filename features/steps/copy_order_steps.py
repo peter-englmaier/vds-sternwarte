@@ -64,7 +64,7 @@ def does_not_offer_copy(context):
 
 @when(u'I open the archive of my Antraege')
 def open_archive(context):
-    """Archiv der eigenen Anträge abrufen (alle, ohne Zeitgrenze)."""
+    """Archiv der eigenen Anträge und Beobachtungen abrufen."""
     context.response = context.client.get('/user_order_history')
     assert context.response.status_code == 200, context.response.status_code
 
@@ -125,11 +125,12 @@ def copy_page_poweruser(context, email):
 
 @then(u'the copy page has the remark "{pattern}"')
 def copy_page_remark(context, pattern):
-    """Inhalt des Feldes Anmerkungen; ``{id}`` steht für die ID des kopierten Antrags."""
+    """Inhalt des Feldes Anmerkungen; ``{id}`` und ``{date}`` stehen für ID und Datum des kopierten Antrags."""
     body = context.response.get_data(as_text=True)
     field = re.search(r'<textarea[^>]*name="head-remark"[^>]*>(.*?)</textarea>', body, re.S)
     assert field, 'Feld Anmerkungen fehlt'
-    expected = pattern.replace('{id}', str(context.last_order_id))
+    original = db.session.get(ObservationRequest, context.last_order_id)
+    expected = pattern.replace('{id}', str(original.id)).replace('{date}', f'{original.request_date:%d.%m.%Y}')
     assert field.group(1).strip() == expected, f'Anmerkung {field.group(1)!r}'
 
 
@@ -192,4 +193,5 @@ def saved_copy_head(context, email):
     copy = ObservationRequest.query.filter_by(user_id=user.id).one()
     original = db.session.get(ObservationRequest, context.last_order_id)
     assert copy.request_poweruser_id == original.request_poweruser_id, copy.request_poweruser_id
-    assert copy.remark == f'Antragskopie von #{original.id}: {original.remark}', copy.remark
+    expected = f'Antragskopie von #{original.id} vom {original.request_date:%d.%m.%Y}: {original.remark}'
+    assert copy.remark == expected, copy.remark

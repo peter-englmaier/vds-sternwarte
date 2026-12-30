@@ -151,3 +151,33 @@ bessere Lesbarkeit im Dark und Light Modus, Kreise ohne weißen Punkt */
     border-color: #dc3545;
     background-image: none;
 }
+/* Farben der Aktionen in Antragsliste, Archiv und Leseansicht (Farben des Themes):
+   Anzeigen und Navigation primary, Bearbeiten success, Kopieren info,
+   Ausfall melden warning, Löschen danger.
+   Knöpfe behalten beim Überfahren mit der Maus ihre Farbe; der Rahmen bei
+   Tastaturfokus bleibt. */
+.btn-primary,
+.btn-success,
+.btn-info,
+.btn-warning,
+.btn-danger {
+  --bs-btn-hover-bg: var(--bs-btn-bg);
+  --bs-btn-hover-border-color: var(--bs-btn-border-color);
+}
+
+/* Antragsliste und Archiv: feste Spaltenbreiten, damit gleiche Spalten in allen Tabellen
+   untereinander stehen. Rückmeldung + Antrag sind zusammen so breit wie Aktion;
+   die Spalten ohne Breite (Anmerkungen, Abweichungen) teilen sich den Rest. */
+.order-columns {
+  table-layout: fixed;
+  min-width: 70rem;
+  overflow-wrap: break-word;
+}
+.order-columns .col-action { width: 13.5rem; }
+.order-columns .col-feedback { width: 8rem; }
+.order-columns .col-request { width: 5.5rem; }
+.order-columns .col-status { width: 10rem; }
+.order-columns .col-date { width: 11rem; }
+.order-columns .col-observatory { width: 9rem; }
+.order-columns .col-person { width: 10rem; }
+.order-columns .col-type { width: 4rem; }
