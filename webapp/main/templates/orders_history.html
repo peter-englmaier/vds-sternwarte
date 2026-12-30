@@ -1,79 +1,109 @@
 {% extends "layout.html" %}
+
+{# Knopf mit Symbol in der Spalte Aktion; color: Bootstrap-Farbe der Aktion (siehe main.css) #}
+{% macro action_button(url, icon, label, color='primary') %}
+<a href="{{ url }}" class="btn btn-sm btn-{{ color }}" title="{{ label }}" aria-label="{{ label }}">
+    <i class="bi {{ icon }}"></i>
+</a>
+{% endmacro %}
+
 {% block content %}
 
-<h2>Archiv meiner Anträge</h2>
-{% if current_user.is_authenticated %}
-<p>    
-        Anzahl bisheriger Beobachtungsanträge: {{orders|length}}
-</p>
+<h2>Archiv</h2>
 
-{% if orders|length > 0 %}
+<section class="archive-orders mb-4">
+    <h4>Anträge <span class="text-muted fw-normal">({{ orders | length }})</span></h4>
+    <p class="small text-muted">
+        Archivierte Anträge lassen sich nicht mehr ändern, aber als Vorlage für einen neuen Antrag nutzen.
+    </p>
+    {% if orders %}
+    <div class="table-responsive">
+    <table class="table table-bordered table-striped table-hover order-columns">
+        <thead>
+            <tr>
+                <th class="col-action">Aktion</th>
+                <th class="col-status">Status</th>
+                <th class="col-date">Datum</th>
+                <th class="col-observatory">Observatorium</th>
+                <th class="col-person">Poweruser</th>
+                <th class="col-type">Type</th>
+                <th>Anmerkungen</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for order in orders %}
+            <tr>
+                <td class="text-nowrap">
+                    {{ action_button(url_for('orders.show_order_positions', order_id=order.id), 'bi-eye', 'Antrag anzeigen') }}
+                    {{ action_button(url_for('orders.copy_order', order_id=order.id), 'bi-files', 'Als Vorlage für einen neuen Antrag nutzen', 'info') }}
+                </td>
+                <td>{{ order.status_label }}</td>
+                <td>{% if order.date_is_reserved %}{{ order.date_info }}{% else %}<s>{{ order.date_info }}</s>{% endif %}</td>
+                <td title="{{ order.observatory_name.full_label }}">{{ order.observatory_name.short_label or '-' }}</td>
+                <td>{{ order.poweruser_name or '-' }}</td>
+                <td>{{ order.request_type }}</td>
+                <td>{{ order.remark or '' }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p>Keine Anträge im Archiv.</p>
+    {% endif %}
+</section>
 
-<table class="table table-bordered table-striped table-hover">
-    <thead>
-        <tr>
-            <th>Aktion</th>
-            <th>Status</th>
-            <th>Datum</th>
-            <th>Antragsteller</th>
-            <th>Observatorium</th>
-            <!-- <th>Motivation</th> -->
-            <th>Poweruser</th>
-            <th>Type</th>
-            <th>Anmerkungen</th>
-        </tr>
-    </thead>
-    <tbody>
-    {% for order in orders %}
-        <tr>
-            <td>
-                <a href="{{ url_for('orders.show_order_positions', order_id=order.id) }}" class="btn btn-sm btn-secondary" title="Show">
-                    <i class="bi bi-eye"></i>
-                </a>
-                {% if order.status == CONSTANTS.ORDER_STATUS_CREATED %}
-                    <a href="{{ url_for('orders.edit_order_pos', order_id=order.id) }}" class="btn btn-sm btn-primary" title="Edit">
-                        <i class="bi bi-pencil"></i>
-                    </a>
-                    <form method="post" action="{{ url_for('orders.delete_order', order_id=order.id) }}" style="display:inline;" onsubmit="return confirm('Echt jetzt?\n wirklich löschen?');">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <button type="submit" class="btn btn-sm btn-danger" title="Delete">
-                      <i class="bi bi-trash"></i>
-                      </button>
-                    </form>
-                {% endif %}
+<section class="archive-observations mb-4">
+    <h4>Beobachtungen <span class="text-muted fw-normal">({{ observations | length }})</span></h4>
+    <p class="small text-muted">
+        Hier stehen dokumentierte Beobachtungen; sie lassen sich weiterhin korrigieren.
+    </p>
+    {% if observations %}
+    <div class="table-responsive">
+    <table class="table table-bordered table-striped table-hover order-columns">
+        <thead>
+            <tr>
+                <th class="col-action">Aktion</th>
+                <th class="col-status">Antrag</th>
+                <th class="col-date">Datum</th>
+                <th class="col-observatory">Observatorium</th>
+                <th class="col-person">Poweruser</th>
+                <th class="col-type">Type</th>
+                <th>Anmerkungen</th>
+                <th>Abweichungen</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for observation in observations %}
+            <tr>
+                <td class="text-nowrap">
+                    {{ action_button(url_for('orders.show_order_positions', order_id=observation.id), 'bi-eye', 'Beobachtung anzeigen') }}
+                    {% if observation.can_edit %}
+                    {{ action_button(url_for('orders.edit_observation_feedback', feedback_id=observation.id), 'bi-pencil', 'Beobachtung korrigieren', 'success') }}
+                    {% endif %}
+                </td>
+                <td>{% if observation.source_request_id %}<a href="{{ url_for('orders.show_order_positions', order_id=observation.source_request_id) }}">#{{ observation.source_request_id }}</a>{% else %}-{% endif %}</td>
+                <td>{{ observation.date_info }}</td>
+                <td title="{{ observation.observatory_name.full_label }}">{{ observation.observatory_name.short_label or '-' }}</td>
+                <td>{{ observation.poweruser_name or '-' }}</td>
+                <td>{{ observation.request_type }}</td>
+                <td>{{ observation.remark or '' }}</td>
+                <td>{{ observation.deviations or '' }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p>Keine Beobachtungen im Archiv.</p>
+    {% endif %}
+</section>
 
-                {# #92: die Kopie beginnt jetzt ohne Datum als neuer Antrag, Datumsauswahl möglich #}
-                <a href="{{ url_for('orders.copy_order', order_id=order.id) }}"
-                   class="btn btn-sm btn-secondary" title="Kopieren">
-                    <i class="bi bi-files"></i>
-                </a>
-
-            </td>
-            <td>{{ order.status_label }}</td>
-            {% if order.date_is_reserved %}
-            <td>{{ order.date_info }}</td>
-            {% else %}
-            <td><s>{{ order.date_info }}</s></td>
-            {% endif %}
-            <td>{{ order.name }}</td>
-            <td>{{ order.observatory_name }}</td>
-            <!-- <td>{{ order.request_purpose }}</td> -->
-            <td>{{ order.poweruser_name if order.poweruser_name else '-' }}</td>
-            <td>{{ order.request_type }}</td>
-            <td>{{ order.remark }}</td>
-        </tr>
-    {% endfor %}
-    </tbody>
-</table>
-{% endif %}
-<br>
-{% endif %}
-
-<a class="btn btn-secondary" href="{{ url_for('orders.show_orders') }}">
+<a class="btn btn-primary" href="{{ url_for('orders.show_orders') }}">
     Zurück zur Antragsverwaltung
 </a>
 
-<a class="btn btn-secondary" href="{{ url_for('main.home') }}">
+<a class="btn btn-primary" href="{{ url_for('main.home') }}">
     Zur Startseite
 </a>
 {% endblock content %}

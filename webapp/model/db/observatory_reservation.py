@@ -42,20 +42,26 @@ class ObservatoryReservation(db.Model):
     def __repr__(self):
         return f"ObservatorReservation('{self.observatory_id}, '{self.date}', '{self.status}', '{self.reservation_exp}')"
 
-    def __str__(self):
+    @property
+    def status_text(self):
+        """Reservation status as text for display, without the reserved date."""
         s = self.Status[self.status]
-        date_string = self.date.strftime('%d.%m.%Y')
         if s == self.Status.RESERVED:
-            exp_string = self.reservation_exp.strftime('%d.%m.%Y %H:%M')
-            return f"{date_string} reserviert bis {exp_string}"
+            return f"reserviert bis {self.reservation_exp:%d.%m.%Y %H:%M}"
         elif s == self.Status.EXPIRED:
-            return f"Reservierung ist abgelaufen"
+            return "Reservierung ist abgelaufen"
         elif s == self.Status.BOOKED:
-            return f"{date_string} definitiv reserviert"
+            return "definitiv reserviert"
         elif s == self.Status.FROZEN:
-            return f"{date_string} provisorisch reserviert"
+            return "provisorisch reserviert"
         else:
-            return f"Status unbekannt"
+            return "Status unbekannt"
+
+    def __str__(self):
+        """Reserved date with status; only the status if the date is not reserved."""
+        if self.Status[self.status] in (self.Status.EXPIRED, self.Status.UNDEF):
+            return self.status_text
+        return f"{self.date:%d.%m.%Y} {self.status_text}"
 
     """
     date_sanitize: strip time and timezone from date

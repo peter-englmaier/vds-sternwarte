@@ -4,7 +4,7 @@
    Ansichten mit derselben Darstellung (z. B. Poweruser, Genehmigung):
 
      {% from "position_cells.html" import telescope_cell, coordinates_cell, mosaic_cell,
-                                          own_coordinates_note %}
+                                          lights_cell, own_coordinates_note %}
 
    coordinates_cell enthält einen Kopierknopf; die Seite muss dafür copy-text.js laden:
      <script src="{{ url_for('static', filename='copy-text.js') }}"></script> #}
@@ -38,6 +38,18 @@
     {% if rows | selectattr('mosaic') | list or (head.mosaic_panel or 0) > 0 %}
     <span class="text-primary" title="Mosaik{{ ', Panel %s' % head.mosaic_panel if head.mosaic_panel else '' }}"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>{% if head.mosaic_panel %}&nbsp;{{ head.mosaic_panel }}{% endif %}<span class="visually-hidden">Mosaik</span></span>
     {% endif %}
+</td>
+{% endmacro %}
+
+{# Lights-Ordner eines Blocks (Rückmeldung), jeder Ordner einmal.
+   rows: Zeilen eines Blocks; lights_url: Funktion Pfad -> Link in die Nextcloud oder None
+   (lights_storage.browse_url), dann nur der Pfad #}
+{% macro lights_cell(rows, lights_url) %}
+<td class="text-break order-lights">
+    {% for path in rows | map(attribute='lights_path') | select | unique(case_sensitive=true) %}
+    {% set url = lights_url(path) %}
+    <div>{% if url %}<a href="{{ url }}" target="_blank" rel="noopener"><i class="bi bi-folder2-open" aria-hidden="true"></i> {{ path }}</a>{% else %}{{ path }}{% endif %}</div>
+    {% else %}-{% endfor %}
 </td>
 {% endmacro %}
 
