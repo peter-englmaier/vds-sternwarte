@@ -51,14 +51,14 @@ Feature: Zeit je Zeile und Gesamtzeit je Block
 
   # Die Blöcke laufen in der angezeigten Reihenfolge; jedes Objekt nur, solange es über
   # 30° steht. Bei Dec +30° kommt ein Objekt an Hakos (Breite -23°) knapp 4 h über 30°.
-  # Am "today+30" (Mitte Januar) kulminiert RA 5 h gegen 22 Uhr, RA 8 h gegen 1 Uhr und
-  # RA 9 h gegen 2 Uhr Ortszeit.
+  # "culmination" legt die RA passend zum Datum fest, damit die Zeiträume das ganze Jahr
+  # über gleich in der Nacht liegen (die kürzeste dauert an Hakos gut 7 h).
   @db
   Scenario: Zwei Objekte gleichzeitig nur kurz über 30°: der zweite Block passt nicht
-    Given the catalogue contains:
-      | name     | long_name | type   | ra    | dec  |
-      | Objekt A | A         | Nebel  | 120.0 | 30.0 |
-      | Objekt B | B         | Nebel  | 120.0 | 30.5 |
+    Given the catalogue contains for the night of "today+30":
+      | name     | long_name | type  | culmination | dec  |
+      | Objekt A | A         | Nebel | midnight    | 30.0 |
+      | Objekt B | B         | Nebel | midnight    | 30.5 |
     When I choose the observatory "Hakos" and the date "today+30" in the browser
     And I choose the observatory "Hakos" and enter 30 images of 60 s in the browser
     And I enter the object "Objekt A" in block 1 in the browser
@@ -72,10 +72,10 @@ Feature: Zeit je Zeile und Gesamtzeit je Block
 
   @db
   Scenario: Reihenfolge der Blöcke entscheidet; Verschieben behebt den Konflikt
-    Given the catalogue contains:
-      | name    | long_name | type  | ra    | dec  |
-      | Spaet   | spät      | Nebel | 135.0 | 30.0 |
-      | Frueh   | früh      | Nebel | 75.0  | 30.0 |
+    Given the catalogue contains for the night of "today+30":
+      | name  | long_name | type  | culmination | dec  |
+      | Spaet | spät      | Nebel | midnight+2h | 30.0 |
+      | Frueh | früh      | Nebel | midnight-2h | 30.0 |
     When I choose the observatory "Hakos" and the date "today+30" in the browser
     And I choose the observatory "Hakos" and enter 30 images of 60 s in the browser
     And I enter the object "Spaet" in block 1 in the browser

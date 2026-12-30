@@ -10,7 +10,9 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 import re
 import time
+from datetime import date, timedelta
 
+from antrag_steps import resolve_date
 from features.environment import webserver_port
 from webapp import db
 from webapp.model.db import (
@@ -19,21 +21,60 @@ from webapp.model.db import (
 )
 
 
+def _ra_at_culmination(value, day):
+    """RA in Grad eines Objekts, das zur angegebenen Zeit kulminiert.
+
+    Um Mitternacht (wahre Ortszeit) kulminiert, was der Sonne gegenüber steht;
+    je Stunde früher ist die RA um 15° kleiner.
+
+    Parameters
+    ----------
+    value : str
+        ``midnight``, ``midnight-2h`` oder ``midnight+2h``.
+    day : datetime.date
+        Datum des Abends.
+
+    Returns
+    -------
+    float
+        Rektaszension in Grad.
+    """
+    from astropy.coordinates import get_sun
+    from astropy.time import Time
+
+    match = re.fullmatch(r'midnight(?:([+-]\d+)h)?', value)
+    assert match, f'Unknown culmination "{value}"'
+    sun = get_sun(Time((day + timedelta(days=1)).isoformat()))
+    return (sun.ra.deg + 180 + 15 * int(match.group(1) or 0)) % 360
+
+
+@given(u'the catalogue contains for the night of "{value}":')
+def catalogue_contains_for_night(context, value):
+    """Katalogeinträge anlegen, deren RA sich aus der Kulmination in dieser Nacht ergibt."""
+    day = date.fromisoformat(resolve_date(value))
+    _add_catalogue_entries([(row, _ra_at_culmination(row['culmination'], day)) for row in context.table])
+
+
 @given(u'the catalogue contains:')
 def catalogue_contains(context):
     """Katalogeinträge mit Objekttypen anlegen (ra/dec in Grad)."""
+    _add_catalogue_entries([(row, float(row['ra'])) for row in context.table])
+
+
+def _add_catalogue_entries(entries):
+    """Paare aus Tabellenzeile und RA (Grad) als Katalogeinträge speichern."""
     meta = CatalogueMeta(name='Test', author='Test', source='Test', description='Test',
                          license='Test', maintainer='Test')
     db.session.add(meta)
     db.session.flush()
-    for row in context.table:
+    for row, ra in entries:
         object_type = ObjectTypes.query.filter_by(Objecttype=row['type']).first()
         if object_type is None:
             object_type = ObjectTypes(Objecttype=row['type'])
             db.session.add(object_type)
             db.session.flush()
         db.session.add(Catalogue(catalogue_meta_id=meta.id, name=row['name'], long_name=row['long_name'],
-                                 type=object_type.id, ra=float(row['ra']), dec=float(row['dec'])))
+                                 type=object_type.id, ra=ra, dec=float(row['dec'])))
     db.session.commit()
 
 
