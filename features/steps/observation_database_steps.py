@@ -5,9 +5,17 @@
 
 from behave import given, when, then
 from flask import url_for
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
 
+from features.environment import webserver_port
 from webapp import db
 from webapp.model.db import ObservationRequest
+
+
+# Spaltenkopf -> Schlüssel des Spaltenfilters
+PERSON_COLUMNS = {'AS': 'imager', 'PU': 'observer'}
 
 
 def _open(context, **args):
@@ -122,3 +130,74 @@ def shows_without_link(context, text):
     """Der Text steht auf der Seite, aber kein Lights-Link (kein ?dir=)."""
     assert text in context.page, f'{text!r} fehlt'
     assert '?dir=' not in context.page, 'Lights-Link vorhanden'
+
+
+@when(u'I open the observation database in the browser')
+def open_database_in_browser(context):
+    """Beobachtungsdatenbank ohne Filter im Browser öffnen."""
+    with context._flask_app.test_request_context():
+        url = url_for('main.observation_database')
+    context.driver.get(f'http://localhost:{webserver_port}{url}')
+
+
+@when(u'I choose only my own entries in the filter of the column "{label}" in the browser')
+def choose_own_entries(context, label):
+    """Filtermenü der Spalte AS oder PU öffnen und „Nur eigene“ klicken."""
+    column = f'.obs-cf[data-column="{PERSON_COLUMNS[label]}"]'
+    wait = WebDriverWait(context.driver, 10)
+    wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, f'{column} .obs-cf-toggle'))).click()
+    wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, f'{column} .obs-cf-own'))).click()
+
+
+@then(u'the observation database in the browser lists exactly the objects "{targets}"')
+def browser_lists_exactly(context, targets):
+    """Die Tabelle zeigt genau diese Objekte (kommagetrennt), auch nach dem Nachladen per htmx."""
+    expected = sorted(target.strip() for target in targets.split(','))
+
+    def shown(driver):
+        """Objekte der Tabelle; in einem Skript gelesen, damit htmx nichts dazwischen ersetzt."""
+        return sorted(driver.execute_script(
+            "return [...document.querySelectorAll('.obs-table tbody .obs-object')].map(c => c.textContent.trim())"))
+
+    WebDriverWait(context.driver, 10).until(
+        lambda driver: shown(driver) == expected, f'Erwartet: {expected}')
+
+
+@then(u'only "{name}" is selected in the filter of the column "{label}"')
+def only_person_selected(context, name, label):
+    """Im Filtermenü der Spalte AS oder PU ist nur dieser Name angehakt."""
+    checked = context.driver.execute_script(
+        "return [...document.querySelectorAll(arguments[0])].map(b => b.value)",
+        f'.obs-cf[data-column="{PERSON_COLUMNS[label]}"] .obs-cf-value:checked')
+    assert checked == [name], f'Ausgewählt: {checked}'
+
+
+@when(u'the browser window shows {width:d} x {height:d} pixels and the table has {count:d} rows')
+def small_window_long_table(context, width, height, count):
+    """Sichtbaren Bereich verkleinern und die erste Zeile im Browser vervielfachen."""
+    d = context.driver
+    old = d.get_window_size()
+    context.add_cleanup(d.set_window_size, old['width'], old['height'])
+    d.set_window_size(width, height)
+    # Fensterrahmen ausgleichen, damit der sichtbare Bereich die verlangte Größe hat
+    inner = d.execute_script('return [window.innerWidth, window.innerHeight]')
+    d.set_window_size(2 * width - inner[0], 2 * height - inner[1])
+    d.execute_script("""
+        const row = document.querySelector('.obs-table tbody tr');
+        for (let i = 1; i < arguments[0]; i++) row.after(row.cloneNode(true));
+        window.dispatchEvent(new Event('resize'));
+    """, count)
+
+
+@then(u'the table scrolls in the browser, but the page does not')
+def only_table_scrolls(context):
+    """Ans Ende scrollen: die Seite bleibt oben, die Tabelle bewegt sich."""
+    page, table, space = context.driver.execute_script("""
+        const box = document.getElementById('obs-table-scroll');
+        window.scrollTo({top: 9999, behavior: 'instant'});
+        box.scrollTop = 9999;
+        return [window.scrollY, box.scrollTop, box.clientHeight];
+    """)
+    assert page == 0, f'Seite scrollt um {page} px'
+    assert table > 0, 'Tabelle scrollt nicht'
+    assert space > 240, f'Tabellenbereich nur {space} px hoch'

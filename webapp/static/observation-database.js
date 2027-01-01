@@ -123,6 +123,10 @@ function obsSortBy(link) {
                 setDateRange(menu, true);
                 apply(column, []);
             }
+        } else if (e.target.closest('.obs-cf-own')) {
+            // Spalten AS und PU: nur den angemeldeten Benutzer auswählen und gleich anwenden.
+            bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+            apply(column, [e.target.closest('.obs-cf-own').dataset.value]);
         } else if (e.target.closest('.obs-cf-sort')) {
             bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
             obsSortBy(e.target.closest('.obs-cf-sort'));
@@ -157,18 +161,26 @@ function obsSortBy(link) {
     });
 })();
 
-/* Höhe des Tabellenbereichs: vom oberen Rand der Tabelle bis zum Fensterrand,
-   damit Suchbereich und Kopfzeile beim Scrollen stehen bleiben. */
+/* Höhe des Tabellenbereichs: vom oberen Rand der Tabelle so weit, dass die Fußzeile
+   der Seite noch ins Fenster passt. Dann scrollt nur die Tabelle und nicht die Seite,
+   und Suchbereich und Kopfzeile bleiben stehen. */
 (function () {
     if (window.obsTableHeightInit) return;
     window.obsTableHeightInit = true;
     function fit() {
         const box = document.getElementById('obs-table-scroll');
         if (!box) return;
-        const top = box.getBoundingClientRect().top + window.scrollY;
-        box.style.maxHeight = Math.max(240, window.innerHeight - top - 12) + 'px';
+        const rect = box.getBoundingClientRect();
+        const top = rect.top + window.scrollY;
+        // Platz unter der Tabelle: Abstände und Fußzeile samt ihrem unteren Rand
+        const footer = document.querySelector('body > footer');
+        const below = footer
+            ? footer.getBoundingClientRect().bottom + parseFloat(getComputedStyle(footer).marginBottom) - rect.bottom
+            : 12;
+        box.style.maxHeight = Math.max(240, Math.floor(window.innerHeight - top - below)) + 'px';
     }
     window.addEventListener('resize', fit);
+    window.addEventListener('load', fit);   // Schriften und Bilder können die Höhen noch ändern
     document.addEventListener('htmx:afterSettle', fit);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fit);
     else fit();
