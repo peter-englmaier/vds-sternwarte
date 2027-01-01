@@ -5,9 +5,17 @@
 
 from behave import given, when, then
 from flask import url_for
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
 
+from features.environment import webserver_port
 from webapp import db
 from webapp.model.db import ObservationRequest
+
+
+# Spaltenkopf -> Schlüssel des Spaltenfilters
+PERSON_COLUMNS = {'AS': 'imager', 'PU': 'observer'}
 
 
 def _open(context, **args):
@@ -122,3 +130,43 @@ def shows_without_link(context, text):
     """Der Text steht auf der Seite, aber kein Lights-Link (kein ?dir=)."""
     assert text in context.page, f'{text!r} fehlt'
     assert '?dir=' not in context.page, 'Lights-Link vorhanden'
+
+
+@when(u'I open the observation database in the browser')
+def open_database_in_browser(context):
+    """Beobachtungsdatenbank ohne Filter im Browser öffnen."""
+    with context._flask_app.test_request_context():
+        url = url_for('main.observation_database')
+    context.driver.get(f'http://localhost:{webserver_port}{url}')
+
+
+@when(u'I choose only my own entries in the filter of the column "{label}" in the browser')
+def choose_own_entries(context, label):
+    """Filtermenü der Spalte AS oder PU öffnen und „Nur eigene“ klicken."""
+    column = f'.obs-cf[data-column="{PERSON_COLUMNS[label]}"]'
+    wait = WebDriverWait(context.driver, 10)
+    wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, f'{column} .obs-cf-toggle'))).click()
+    wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, f'{column} .obs-cf-own'))).click()
+
+
+@then(u'the observation database in the browser lists exactly the objects "{targets}"')
+def browser_lists_exactly(context, targets):
+    """Die Tabelle zeigt genau diese Objekte (kommagetrennt), auch nach dem Nachladen per htmx."""
+    expected = sorted(target.strip() for target in targets.split(','))
+
+    def shown(driver):
+        """Objekte der Tabelle; in einem Skript gelesen, damit htmx nichts dazwischen ersetzt."""
+        return sorted(driver.execute_script(
+            "return [...document.querySelectorAll('.obs-table tbody .obs-object')].map(c => c.textContent.trim())"))
+
+    WebDriverWait(context.driver, 10).until(
+        lambda driver: shown(driver) == expected, f'Erwartet: {expected}')
+
+
+@then(u'only "{name}" is selected in the filter of the column "{label}"')
+def only_person_selected(context, name, label):
+    """Im Filtermenü der Spalte AS oder PU ist nur dieser Name angehakt."""
+    checked = context.driver.execute_script(
+        "return [...document.querySelectorAll(arguments[0])].map(b => b.value)",
+        f'.obs-cf[data-column="{PERSON_COLUMNS[label]}"] .obs-cf-value:checked')
+    assert checked == [name], f'Ausgewählt: {checked}'

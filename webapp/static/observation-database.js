@@ -123,6 +123,10 @@ function obsSortBy(link) {
                 setDateRange(menu, true);
                 apply(column, []);
             }
+        } else if (e.target.closest('.obs-cf-own')) {
+            // Spalten AS und PU: nur den angemeldeten Benutzer auswählen und gleich anwenden.
+            bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+            apply(column, [e.target.closest('.obs-cf-own').dataset.value]);
         } else if (e.target.closest('.obs-cf-sort')) {
             bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
             obsSortBy(e.target.closest('.obs-cf-sort'));

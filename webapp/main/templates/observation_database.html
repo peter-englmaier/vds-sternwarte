@@ -130,6 +130,14 @@
                 {% endfor %}
             </div>
             {% else %}
+            {% if fkey in ('imager', 'observer') %}
+            {# setzt den Filter sofort auf den angemeldeten Benutzer, ohne OK #}
+            <button type="button" class="btn btn-sm btn-primary mt-2 obs-cf-own"
+                    data-value="{{ current_user.display_name() }}"
+                    title="Nur Beobachtungen anzeigen, bei denen ich {{ 'Antragsteller' if fkey == 'imager' else 'PowerUser' }} bin">
+                <i class="bi bi-person-fill me-1"></i>Nur eigene
+            </button>
+            {% endif %}
             <input type="search" class="form-control form-control-sm my-2 obs-cf-search"
                    placeholder="Suchen" aria-label="Werte durchsuchen" autocomplete="off">
             <label class="obs-cf-item fw-semibold">

@@ -97,3 +97,30 @@ Feature: Beobachtungsdatenbank
     Given there is no lights browse url
     When I open the observation database
     Then the observation database shows "Astro-Aufnahmen Tak 160ED/2026/M42" without link
+
+  # Der Knopf "Nur eigene" in den Filtermenüs der Spalten AS und PU setzt den Filter auf
+  # den angemeldeten Benutzer. Joe beantragt M 42 (PU Paula), Anna M 31 (PU Joe).
+  @db
+  Scenario Outline: "Nur eigene" im Filter der Spalte <column> zeigt nur die eigenen Beobachtungen
+    Given "joe@test.com" is also in the group "poweruser_group"
+    And "anna@test.com" has an Antrag for "Hakos" on "today-3" with the blocks:
+      | telescope    | object | ra    | dec   | count | seconds |
+      | Testteleskop | M 31   | 10.68 | 41.27 | 10    | 90      |
+    And the last Antrag is assigned to the poweruser "joe@test.com"
+    When I logout
+    And I login as "anna@test.com" with password "AnnaPass1!"
+    And I open the orders list
+    And I complete the feedback of the last Antrag with:
+      | lights_path                        |
+      | Astro-Aufnahmen Tak 160ED/2026/M31 |
+    And I login in the browser as "joe@test.com" with password "JoePass1!"
+    And I open the observation database in the browser
+    Then the observation database in the browser lists exactly the objects "M 31, M 42"
+    When I choose only my own entries in the filter of the column "<column>" in the browser
+    Then the observation database in the browser lists exactly the objects "<object>"
+    And only "Joe Tester" is selected in the filter of the column "<column>"
+
+    Examples:
+      | column | object |
+      | AS     | M 42   |
+      | PU     | M 31   |
