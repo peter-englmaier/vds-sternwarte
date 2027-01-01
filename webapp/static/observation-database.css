@@ -41,12 +41,12 @@ body > footer hr { margin: 0 0 .5rem; }
 .obs-table th { white-space: nowrap; }
 .obs-table .obs-nowrap { white-space: nowrap; }
 /* Spaltenbreiten: kurze Werte und Initialen (AS, PU) so schmal wie ihr Inhalt (obs-fit),
-   Texte mit fester Höchstbreite und "…" (obs-clip); den Rest teilen Objekt,
-   Bemerkung und Verzeichnis. Voller Text jeweils im Tooltip. */
+   Texte mit fester Höchstbreite und "…" (obs-clip); den Rest teilen Objekt
+   und Bemerkung. Das Verzeichnis ist nur ein Symbol. Voller Text jeweils im Tooltip. */
 .obs-table .obs-fit { width: 1%; white-space: nowrap; }
 .obs-table .obs-clip { max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .obs-table .obs-num { text-align: right; }
-.obs-table .obs-dir { max-width: 12rem; }
+.obs-table .obs-dir { width: 1%; text-align: center; font-size: 1.15rem; line-height: 1.2; }
 .obs-table .obs-mosaic { width: 1%; text-align: center; white-space: nowrap; }
 .obs-mosaic-on { color: var(--bs-primary); }
 /* kein Mosaik: Symbol grau und durchgestrichen */
@@ -70,4 +70,4 @@ body > footer hr { margin: 0 0 .5rem; }
 .obs-table .obs-rubrik div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .obs-table .obs-remark { max-width: 14rem; font-size: .8rem; }
 .obs-table .obs-remark div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.obs-table .obs-dir a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-table .obs-dir a { color: var(--bs-primary); }

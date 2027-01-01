@@ -372,7 +372,8 @@
                 <td class="obs-fit">{% if users.get(feedback.request_poweruser_id) %}{{ initials(users.get(feedback.request_poweruser_id)) }}{% else %}<span class="text-muted" title="Unbekannt">?</span>{% endif %}</td>
                 <td class="obs-dir">
                     {% for path in (entry.lights_paths if entry else []) %}
-                    {# ohne LIGHTS_BROWSE_URL nur der Pfad, ohne Link #}
+                    {# nur das Symbol; der Pfad steht in Tooltip und Hover-Karte.
+                       Ohne LIGHTS_BROWSE_URL graues Symbol ohne Link #}
                     {% set url = lights_url(path) %}
                     <div>
                         {% if url %}
@@ -381,12 +382,12 @@
                             target="_blank"
                             rel="noopener"
                             title="{{ path }}"
+                            aria-label="Verzeichnis {{ path }} öffnen"
                         >
-                            <i class="bi bi-folder2-open"></i>
-                            {{ path }}
+                            <i class="bi bi-folder-fill"></i>
                         </a>
                         {% else %}
-                        <span title="{{ path }}"><i class="bi bi-folder2-open"></i> {{ path }}</span>
+                        <span class="text-muted" role="img" title="{{ path }}" aria-label="Verzeichnis {{ path }}"><i class="bi bi-folder-fill"></i></span>
                         {% endif %}
                     </div>
                     {% else %}
