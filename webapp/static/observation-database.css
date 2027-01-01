@@ -20,7 +20,13 @@
 .obs-table .obs-sort-head i { font-size: .7em; }
 #observation-results.htmx-request { opacity: .5; transition: opacity .2s; }
 /* Suchbereich und Kopfzeile bleiben stehen: die Tabelle scrollt in einem eigenen
-   Bereich bis zum Fensterrand (Höhe per Skript), die Kopfzeile klebt oben. */
+   Bereich bis über die Fußzeile (Höhe per Skript), die Kopfzeile klebt oben.
+   Die Seite selbst federt am Rand nicht nach (macOS). */
+html { overscroll-behavior-y: none; }
+/* Fußzeile auf dieser Seite kompakt, damit mehr Platz für die Tabelle bleibt
+   (!important und .mt-5: sonst gewinnen die Klassen mt-5 und mb-3 aus layout.html). */
+body > footer.mt-5 { margin-top: .5rem !important; margin-bottom: .5rem !important; font-size: .875rem; }
+body > footer hr { margin: 0 0 .5rem; }
 .obs-table-scroll { overflow: auto; overscroll-behavior: contain; }
 /* Rahmen getrennt statt zusammengefasst: sonst gehört die obere Linie der Kopfzeile
    der Tabelle, scrollt weg und die Zeilen scheinen dort durch. Jede Zelle zeichnet

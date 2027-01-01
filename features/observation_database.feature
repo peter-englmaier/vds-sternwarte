@@ -124,3 +124,11 @@ Feature: Beobachtungsdatenbank
       | column | object |
       | AS     | M 42   |
       | PU     | M 31   |
+
+  # Kleines Notebook-Display: nur die Tabelle scrollt, Suche und Knöpfe bleiben stehen.
+  @db
+  Scenario: Bei vielen Einträgen scrollt nur die Tabelle, nicht die Seite
+    When I login in the browser as "joe@test.com" with password "JoePass1!"
+    And I open the observation database in the browser
+    And the browser window shows 1512 x 760 pixels and the table has 60 rows
+    Then the table scrolls in the browser, but the page does not

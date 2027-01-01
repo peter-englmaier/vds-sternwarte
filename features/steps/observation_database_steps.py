@@ -170,3 +170,34 @@ def only_person_selected(context, name, label):
         "return [...document.querySelectorAll(arguments[0])].map(b => b.value)",
         f'.obs-cf[data-column="{PERSON_COLUMNS[label]}"] .obs-cf-value:checked')
     assert checked == [name], f'Ausgewählt: {checked}'
+
+
+@when(u'the browser window shows {width:d} x {height:d} pixels and the table has {count:d} rows')
+def small_window_long_table(context, width, height, count):
+    """Sichtbaren Bereich verkleinern und die erste Zeile im Browser vervielfachen."""
+    d = context.driver
+    old = d.get_window_size()
+    context.add_cleanup(d.set_window_size, old['width'], old['height'])
+    d.set_window_size(width, height)
+    # Fensterrahmen ausgleichen, damit der sichtbare Bereich die verlangte Größe hat
+    inner = d.execute_script('return [window.innerWidth, window.innerHeight]')
+    d.set_window_size(2 * width - inner[0], 2 * height - inner[1])
+    d.execute_script("""
+        const row = document.querySelector('.obs-table tbody tr');
+        for (let i = 1; i < arguments[0]; i++) row.after(row.cloneNode(true));
+        window.dispatchEvent(new Event('resize'));
+    """, count)
+
+
+@then(u'the table scrolls in the browser, but the page does not')
+def only_table_scrolls(context):
+    """Ans Ende scrollen: die Seite bleibt oben, die Tabelle bewegt sich."""
+    page, table, space = context.driver.execute_script("""
+        const box = document.getElementById('obs-table-scroll');
+        window.scrollTo({top: 9999, behavior: 'instant'});
+        box.scrollTop = 9999;
+        return [window.scrollY, box.scrollTop, box.clientHeight];
+    """)
+    assert page == 0, f'Seite scrollt um {page} px'
+    assert table > 0, 'Tabelle scrollt nicht'
+    assert space > 240, f'Tabellenbereich nur {space} px hoch'
